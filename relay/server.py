@@ -23,6 +23,13 @@ def db():
 
 def init():
     with db() as c:
+        # Upgrade the pre-release user_id schema. No Android clients use this API yet,
+        # so any old development-only queue can be discarded safely.
+        tables = {r["name"] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "devices" in tables:
+            cols = {r["name"] for r in c.execute("PRAGMA table_info(devices)")}
+            if "user_id" in cols:
+                c.executescript("DROP TABLE IF EXISTS gifts; DROP TABLE IF EXISTS pairs; DROP TABLE IF EXISTS devices;")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS devices(
           device_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
