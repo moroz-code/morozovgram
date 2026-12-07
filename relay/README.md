@@ -6,7 +6,7 @@ This is the relay transport only. It does not create Telegram messages, spend St
 
 - `GET /health` — health check.
 - `POST /v1/register` — creates an opaque per-installation device identity; returns `device_id`, a random bearer token, and a 6-digit pairing code valid for 10 minutes. The relay deliberately does not accept Telegram user IDs because it cannot verify ownership of them.
-- `POST /v1/pair` — authenticated; body `{"code":"123456"}`; pairs the caller with the device that shared that code.
+- `POST /v1/pair` — authenticated; body `{"code":"123456"}`; pairs the caller with the device that shared that code. Pair codes are single-use and rate-limited to 10 attempts per 10 minutes per device.
 - `POST /v1/send` — authenticated; body `{"recipient_device_id":"…","payload":{...}}`; allowed only for paired devices.
 - `GET /v1/inbox?after=<id>` — authenticated; returns up to 50 queued messages.
 - `POST /v1/ack` — authenticated; body `{"ids":[...]}`; deletes delivered messages.
