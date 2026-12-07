@@ -68,16 +68,38 @@ jobs:
             echo "TELEGRAM_API_HASH=$TELEGRAM_API_HASH"
           } > private.properties
 
+      - name: Apply Morozovgram app identity
+        working-directory: android-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          strings = Path('TMessagesProj/src/main/res/values/strings.xml')
+          data = strings.read_text()
+          data, count = re.subn(r'(<string name="AppName">).*?(</string>)', r'\\1Morozovgram\\2', data, count=1)
+          if count != 1:
+              raise SystemExit('Could not locate AppName resource')
+          data = re.sub(r'(<string name="AppNameBeta">).*?(</string>)', r'\\1Morozovgram Beta\\2', data, count=1)
+          strings.write_text(data)
+          app = Path('TMessagesProj_AppStandalone/build.gradle')
+          data = app.read_text()
+          old = "defaultConfig.applicationId = 'app.nimarkogram.messenger'"
+          new = "defaultConfig.applicationId = 'app.morozovgram.messenger'"
+          if old not in data:
+              raise SystemExit('Could not locate NimarkoGram applicationId')
+          app.write_text(data.replace(old, new, 1))
+          PY
+
       - name: Build standalone APK
         working-directory: android-source
         run: |
           chmod +x ./gradlew
           ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone -PngArm64Only --no-daemon
 
-      - name: Upload upstream baseline APK
+      - name: Upload Morozovgram APK
         uses: actions/upload-artifact@v4
         with:
-          name: nimarkogram-upstream-baseline
+          name: morozovgram-android-apk
           path: android-source/TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk
           if-no-files-found: error
           retention-days: 14
