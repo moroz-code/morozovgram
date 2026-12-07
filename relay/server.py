@@ -105,7 +105,12 @@ class Handler(BaseHTTPRequestHandler):
             try: after = max(0, int(q.get("after", ["0"])[0]))
             except ValueError: after = 0
             rows = c.execute("SELECT id,sender,payload,created FROM gifts WHERE recipient=? AND id>? AND expires>? ORDER BY id LIMIT 50", (uid, after, int(time.time()))).fetchall()
-            return response(self, 200, {"items":[dict(x) for x in rows]})
+            items = []
+            for row in rows:
+                item = dict(row)
+                item["payload"] = json.loads(item["payload"])
+                items.append(item)
+            return response(self, 200, {"items":items})
 
     def do_POST(self):
         path = urlparse(self.path).path
