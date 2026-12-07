@@ -87,7 +87,12 @@ jobs:
           new = "defaultConfig.applicationId = 'app.morozovgram.messenger'"
           if old not in data:
               raise SystemExit('Could not locate NimarkoGram applicationId')
-          app.write_text(data.replace(old, new, 1))
+          data = data.replace(old, new, 1)
+          unsigned = "signingConfig nimarkoReleaseSigningConfigured ? signingConfigs.release : null"
+          signed = "signingConfig nimarkoReleaseSigningConfigured ? signingConfigs.release : signingConfigs.debug"
+          if unsigned not in data:
+              raise SystemExit('Could not locate standalone signing configuration')
+          app.write_text(data.replace(unsigned, signed, 1))
           PY
 
       - name: Tune Gradle memory for hosted runner
@@ -102,6 +107,15 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone -PngArm64Only --no-daemon
+
+      - name: Verify APK identity and signature
+        working-directory: android-source
+        run: |
+          APK=TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk
+          test -s "$APK"
+          $ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose "$APK"
+          $ANDROID_HOME/build-tools/36.0.0/aapt dump badging "$APK" | grep -F "package: name='app.morozovgram.messenger'"
+          $ANDROID_HOME/build-tools/36.0.0/aapt dump badging "$APK" | grep -F "application-label:'Morozovgram'"
 
       - name: Upload Morozovgram APK
         uses: actions/upload-artifact@v4
