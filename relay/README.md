@@ -20,3 +20,6 @@ Run `bash deploy.sh` as root. The script creates a dedicated unprivileged accoun
 ## Current integration status
 
 The relay API and its integration test are present. The Android-side serialization, inbox polling, pairing UI, gift-sheet interception, and local message reconstruction are separate required work and must be completed before this service can be used by Morozovgram. Do not treat the relay alone as a working visual-gift feature.
+
+
+Relay API regression checks are run by GitHub Actions on changes under `relay/`.
