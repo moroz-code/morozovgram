@@ -25,16 +25,21 @@ def init():
     with db() as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS devices(
-          user_id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL, pair_code_hash TEXT NOT NULL,
-          pair_code_expires INTEGER NOT NULL, created INTEGER NOT NULL
+          device_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
+          pair_code_hash TEXT NOT NULL UNIQUE, pair_code_expires INTEGER NOT NULL,
+          created INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS pairs(
-          user_a INTEGER NOT NULL, user_b INTEGER NOT NULL, created INTEGER NOT NULL,
-          PRIMARY KEY(user_a,user_b), CHECK(user_a < user_b)
+          device_a TEXT NOT NULL, device_b TEXT NOT NULL, created INTEGER NOT NULL,
+          PRIMARY KEY(device_a,device_b), CHECK(device_a < device_b),
+          FOREIGN KEY(device_a) REFERENCES devices(device_id) ON DELETE CASCADE,
+          FOREIGN KEY(device_b) REFERENCES devices(device_id) ON DELETE CASCADE
         );
         CREATE TABLE IF NOT EXISTS gifts(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, sender INTEGER NOT NULL, recipient INTEGER NOT NULL,
-          payload TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL
+          id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT NOT NULL, recipient TEXT NOT NULL,
+          payload TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL,
+          FOREIGN KEY(sender) REFERENCES devices(device_id) ON DELETE CASCADE,
+          FOREIGN KEY(recipient) REFERENCES devices(device_id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS gifts_recipient_id ON gifts(recipient,id);
         """)
@@ -70,11 +75,11 @@ class Handler(BaseHTTPRequestHandler):
         if not header.startswith("Bearer "): return None
         raw = header[7:].strip()
         if len(raw) < 32 or len(raw) > 160: return None
-        row = c.execute("SELECT user_id,token_hash FROM devices").fetchall()
+        row = c.execute("SELECT device_id,token_hash FROM devices").fetchall()
         found = None
         candidate = digest(raw)
         for item in row:
-            if hmac.compare_digest(candidate, item["token_hash"]): found = int(item["user_id"])
+            if hmac.compare_digest(candidate, item["token_hash"]): found = item["device_id"]
         return found
 
     def do_GET(self):
@@ -97,38 +102,36 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError) as e: return response(self, 400, {"error":str(e)})
         with db() as c:
             if path == "/v1/register":
-                try: uid = int(data.get("user_id", 0))
-                except (TypeError, ValueError): uid = 0
-                if uid <= 0 or uid > 2**63-1: return response(self, 400, {"error":"invalid_user_id"})
-                existing = c.execute("SELECT user_id FROM devices WHERE user_id=?", (uid,)).fetchone()
-                if existing is not None and self.auth(c) != uid:
-                    return response(self, 409, {"error":"device_already_registered"})
+                # Never accept a claimed Telegram user ID: the relay cannot verify it.
+                # Generate an opaque per-installation identity instead.
+                device_id = secrets.token_urlsafe(24)
                 token = secrets.token_urlsafe(36)
                 code = "%06d" % secrets.randbelow(1000000)
-                c.execute("INSERT INTO devices(user_id,token_hash,pair_code_hash,pair_code_expires,created) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET token_hash=excluded.token_hash,pair_code_hash=excluded.pair_code_hash,pair_code_expires=excluded.pair_code_expires,created=excluded.created", (uid,digest(token),digest(code),int(time.time())+600,int(time.time())))
-                return response(self, 200, {"token":token,"pair_code":code,"pair_code_expires_in":600})
+                c.execute("INSERT INTO devices(device_id,token_hash,pair_code_hash,pair_code_expires,created) VALUES(?,?,?,?,?)", (device_id,digest(token),digest(code),int(time.time())+600,int(time.time())))
+                return response(self, 201, {"device_id":device_id,"token":token,"pair_code":code,"pair_code_expires_in":600})
             uid = self.auth(c)
             if uid is None: return response(self, 401, {"error":"unauthorized"})
             if path == "/v1/pair":
                 code = str(data.get("code","")).strip()
                 if len(code) != 6 or not code.isdigit(): return response(self, 400, {"error":"invalid_pair_code"})
                 rows = c.execute("SELECT user_id,pair_code_hash,pair_code_expires FROM devices").fetchall()
-                peer = next((int(r["user_id"]) for r in rows if r["pair_code_expires"] > int(time.time()) and hmac.compare_digest(r["pair_code_hash"],digest(code))),None)
+                peer = next((r["device_id"] for r in rows if r["pair_code_expires"] > int(time.time()) and hmac.compare_digest(r["pair_code_hash"],digest(code))),None)
                 if peer is None: return response(self, 404, {"error":"pair_code_expired_or_unknown"})
                 if peer == uid: return response(self, 400, {"error":"cannot_pair_self"})
                 a,b = sorted((uid,peer))
-                c.execute("INSERT OR IGNORE INTO pairs(user_a,user_b,created) VALUES(?,?,?)",(a,b,int(time.time())))
-                return response(self, 200, {"paired_user_id":peer})
+                c.execute("INSERT OR IGNORE INTO pairs(device_a,device_b,created) VALUES(?,?,?)",(a,b,int(time.time())))
+                return response(self, 200, {"paired_device_id":peer})
             if path == "/v1/send":
-                try: peer = int(data.get("recipient",0))
-                except (TypeError,ValueError): peer = 0
+                peer = data.get("recipient_device_id")
                 payload = data.get("payload")
-                if peer <= 0 or not isinstance(payload,dict): return response(self,400,{"error":"invalid_message"})
+                if not isinstance(peer,str) or not 20 <= len(peer) <= 128 or not isinstance(payload,dict): return response(self,400,{"error":"invalid_message"})
                 encoded = json.dumps(payload,separators=(",",":"),ensure_ascii=False)
                 if len(encoded.encode()) > 512*1024: return response(self,413,{"error":"payload_too_large"})
                 a,b = sorted((uid,peer))
-                if c.execute("SELECT 1 FROM pairs WHERE user_a=? AND user_b=?",(a,b)).fetchone() is None:
+                if c.execute("SELECT 1 FROM pairs WHERE device_a=? AND device_b=?",(a,b)).fetchone() is None:
                     return response(self,403,{"error":"users_not_paired"})
+                if c.execute("SELECT 1 FROM devices WHERE device_id=?",(peer,)).fetchone() is None:
+                    return response(self,404,{"error":"recipient_not_found"})
                 cur = c.execute("INSERT INTO gifts(sender,recipient,payload,created,expires) VALUES(?,?,?,?,?)",(uid,peer,encoded,int(time.time()),int(time.time())+7*86400))
                 return response(self,201,{"id":cur.lastrowid})
             if path == "/v1/ack":
