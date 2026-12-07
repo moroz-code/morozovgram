@@ -42,6 +42,10 @@ def init():
           FOREIGN KEY(device_a) REFERENCES devices(device_id) ON DELETE CASCADE,
           FOREIGN KEY(device_b) REFERENCES devices(device_id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS pair_attempts(
+          device_id TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL,
+          FOREIGN KEY(device_id) REFERENCES devices(device_id) ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS gifts(
           id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT NOT NULL, recipient TEXT NOT NULL,
           payload TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL,
@@ -119,14 +123,23 @@ class Handler(BaseHTTPRequestHandler):
             uid = self.auth(c)
             if uid is None: return response(self, 401, {"error":"unauthorized"})
             if path == "/v1/pair":
+                now = int(time.time())
+                attempt = c.execute("SELECT window_start,attempts FROM pair_attempts WHERE device_id=?", (uid,)).fetchone()
+                if attempt is None or now - attempt["window_start"] >= 600:
+                    c.execute("INSERT INTO pair_attempts(device_id,window_start,attempts) VALUES(?,?,1) ON CONFLICT(device_id) DO UPDATE SET window_start=excluded.window_start,attempts=1", (uid,now))
+                elif attempt["attempts"] >= 10:
+                    return response(self, 429, {"error":"pair_rate_limited"})
+                else:
+                    c.execute("UPDATE pair_attempts SET attempts=attempts+1 WHERE device_id=?", (uid,))
                 code = str(data.get("code","")).strip()
                 if len(code) != 6 or not code.isdigit(): return response(self, 400, {"error":"invalid_pair_code"})
-                rows = c.execute("SELECT user_id,pair_code_hash,pair_code_expires FROM devices").fetchall()
-                peer = next((r["device_id"] for r in rows if r["pair_code_expires"] > int(time.time()) and hmac.compare_digest(r["pair_code_hash"],digest(code))),None)
+                rows = c.execute("SELECT device_id,pair_code_hash,pair_code_expires FROM devices").fetchall()
+                peer = next((r["device_id"] for r in rows if r["pair_code_expires"] > now and hmac.compare_digest(r["pair_code_hash"],digest(code))),None)
                 if peer is None: return response(self, 404, {"error":"pair_code_expired_or_unknown"})
                 if peer == uid: return response(self, 400, {"error":"cannot_pair_self"})
                 a,b = sorted((uid,peer))
-                c.execute("INSERT OR IGNORE INTO pairs(device_a,device_b,created) VALUES(?,?,?)",(a,b,int(time.time())))
+                c.execute("INSERT OR IGNORE INTO pairs(device_a,device_b,created) VALUES(?,?,?)",(a,b,now))
+                c.execute("UPDATE devices SET pair_code_expires=0 WHERE device_id=?", (peer,))
                 return response(self, 200, {"paired_device_id":peer})
             if path == "/v1/send":
                 peer = data.get("recipient_device_id")
