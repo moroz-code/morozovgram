@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 public final class MorozGiftRenderer {
     private static final Pattern COMMAND = Pattern.compile(
-            "^\\s*gift\\s+([A-Za-z0-9][A-Za-z0-9_.-]{0,79})(?:\\s+([\\s\\S]*))?\\s*$",
+            "^\\s*/?gift\\s+([A-Za-z0-9][A-Za-z0-9_.-]{0,79})(?:\\s+([\\s\\S]*))?\\s*$",
             Pattern.CASE_INSENSITIVE);
 
     private MorozGiftRenderer() {}
