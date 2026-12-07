@@ -74,13 +74,17 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
-          strings = Path('TMessagesProj/src/main/res/values/strings.xml')
-          data = strings.read_text()
-          data, count = re.subn(r'(<string name="AppName">).*?(</string>)', lambda m: m.group(1) + 'Morozovgram' + m.group(2), data, count=1)
-          if count != 1:
-              raise SystemExit('Could not locate AppName resource')
-          data = re.sub(r'(<string name="AppNameBeta">).*?(</string>)', lambda m: m.group(1) + 'Morozovgram Beta' + m.group(2), data, count=1)
-          strings.write_text(data)
+          resource_root = Path('TMessagesProj/src/main/res')
+          found_default = False
+          for strings in resource_root.glob('values*/strings.xml'):
+              data = strings.read_text()
+              data, count = re.subn(r'(<string name="AppName">).*?(</string>)', lambda m: m.group(1) + 'Morozovgram' + m.group(2), data, count=1)
+              if strings.parent.name == 'values' and count == 1:
+                  found_default = True
+              data = re.sub(r'(<string name="AppNameBeta">).*?(</string>)', lambda m: m.group(1) + 'Morozovgram Beta' + m.group(2), data, count=1)
+              strings.write_text(data)
+          if not found_default:
+              raise SystemExit('Could not locate default AppName resource')
           app = Path('TMessagesProj_AppStandalone/build.gradle')
           data = app.read_text()
           old = "defaultConfig.applicationId = 'app.nimarkogram.messenger'"
