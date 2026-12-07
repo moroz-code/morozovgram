@@ -1,0 +1,22 @@
+[Unit]
+Description=Morozovgram Visual Gift Relay
+After=network.target
+
+[Service]
+Type=simple
+User=morozrelay
+Group=morozrelay
+EnvironmentFile=/etc/morozovgram-relay.env
+WorkingDirectory=/opt/morozovgram-relay
+ExecStart=/usr/bin/python3 /opt/morozovgram-relay/server.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/morozovgram-relay
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
