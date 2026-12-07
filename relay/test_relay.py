@@ -24,20 +24,20 @@ def main():
                     if request(base+"/health")[0]==200: break
                 except Exception: time.sleep(.1)
             else: raise AssertionError("server did not start")
-            sa,a=request(base+"/v1/register","POST",body={"user_id":10101})
+            sa,a=request(base+"/v1/register","POST",body={})
             sb,b=request(base+"/v1/register","POST",body={"user_id":20202})
-            assert sa==sb==200 and len(a["token"])>=32
+            assert sa==sb==201 and len(a["token"])>=32 and a["device_id"]
             assert request(base+"/v1/pair","POST",a["token"],{"code":b["pair_code"]})[0]==200
             payload={"kind":"star_gift","gift_blob":"AQID","caption":"test"}
-            status,sent=request(base+"/v1/send","POST",a["token"],{"recipient":20202,"payload":payload})
+            status,sent=request(base+"/v1/send","POST",a["token"],{"recipient_device_id":b["device_id"],"payload":payload})
             assert status==201
             status,inbox=request(base+"/v1/inbox?after=0",token=b["token"])
             assert status==200 and inbox["items"][0]["payload"]==payload
             assert request(base+"/v1/ack","POST",b["token"],{"ids":[sent["id"]]})[0]==200
             assert request(base+"/v1/inbox?after=0",token=b["token"])[1]["items"]==[]
             sc,c=request(base+"/v1/register","POST",body={"user_id":30303})
-            assert sc==200
-            assert request(base+"/v1/send","POST",c["token"],{"recipient":20202,"payload":payload})[0]==403
+            assert sc==201
+            assert request(base+"/v1/send","POST",c["token"],{"recipient_device_id":b["device_id"],"payload":payload})[0]==403
             assert request(base+"/v1/inbox",token="bad-token")[0]==401
             print("relay API tests: OK")
         finally:
