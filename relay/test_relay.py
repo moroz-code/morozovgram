@@ -38,6 +38,7 @@ def main():
             sc,c=request(base+"/v1/register","POST",body={"user_id":30303})
             assert sc==201
             assert request(base+"/v1/send","POST",c["token"],{"recipient_device_id":b["device_id"],"payload":payload})[0]==403
+            assert request(base+"/v1/pair","POST",c["token"],{"code":b["pair_code"]})[0]==404
             assert request(base+"/v1/inbox",token="bad-token")[0]==401
             print("relay API tests: OK")
         finally:
