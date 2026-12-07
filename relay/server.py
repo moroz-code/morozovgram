@@ -124,6 +124,7 @@ class Handler(BaseHTTPRequestHandler):
                 token = secrets.token_urlsafe(36)
                 code = "%06d" % secrets.randbelow(1000000)
                 c.execute("INSERT INTO devices(device_id,token_hash,pair_code_hash,pair_code_expires,created) VALUES(?,?,?,?,?)", (device_id,digest(token),digest(code),int(time.time())+600,int(time.time())))
+                c.commit()
                 return response(self, 201, {"device_id":device_id,"token":token,"pair_code":code,"pair_code_expires_in":600})
             uid = self.auth(c)
             if uid is None: return response(self, 401, {"error":"unauthorized"})
@@ -145,6 +146,7 @@ class Handler(BaseHTTPRequestHandler):
                 a,b = sorted((uid,peer))
                 c.execute("INSERT OR IGNORE INTO pairs(device_a,device_b,created) VALUES(?,?,?)",(a,b,now))
                 c.execute("UPDATE devices SET pair_code_expires=0 WHERE device_id=?", (peer,))
+                c.commit()
                 return response(self, 200, {"paired_device_id":peer})
             if path == "/v1/send":
                 peer = data.get("recipient_device_id")
@@ -158,13 +160,16 @@ class Handler(BaseHTTPRequestHandler):
                 if c.execute("SELECT 1 FROM devices WHERE device_id=?",(peer,)).fetchone() is None:
                     return response(self,404,{"error":"recipient_not_found"})
                 cur = c.execute("INSERT INTO gifts(sender,recipient,payload,created,expires) VALUES(?,?,?,?,?)",(uid,peer,encoded,int(time.time()),int(time.time())+7*86400))
-                return response(self,201,{"id":cur.lastrowid})
+                gift_id = cur.lastrowid
+                c.commit()
+                return response(self,201,{"id":gift_id})
             if path == "/v1/ack":
                 try: ids = [int(x) for x in data.get("ids",[])][:50]
                 except (TypeError,ValueError): ids=[]
                 if ids:
                     marks=",".join("?" for _ in ids)
                     c.execute("DELETE FROM gifts WHERE recipient=? AND id IN ("+marks+")",(uid,*ids))
+                c.commit()
                 return response(self,200,{"deleted":len(ids)})
             return response(self,404,{"error":"not_found"})
 
