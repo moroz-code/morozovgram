@@ -1,0 +1,22 @@
+name: Relay API checks
+on:
+  push:
+    paths:
+      - "relay/**"
+      - ".github/workflows/relay-check.yml"
+  pull_request:
+    paths:
+      - "relay/**"
+      - ".github/workflows/relay-check.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntax check
+        run: python -m py_compile relay/server.py relay/test_relay.py
+      - name: Relay API integration test
+        run: python relay/test_relay.py
