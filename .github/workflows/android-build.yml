@@ -90,6 +90,13 @@ jobs:
           app.write_text(data.replace(old, new, 1))
           PY
 
+      - name: Tune Gradle memory for hosted runner
+        working-directory: android-source
+        run: |
+          sed -i 's/-Xmx24576M/-Xmx8g/' gradle.properties
+          sed -i 's/kotlin.daemon.jvmargs=-Xmx6144M/kotlin.daemon.jvmargs=-Xmx2g/' gradle.properties
+          sed -i 's/org.gradle.workers.max=8/org.gradle.workers.max=4/' gradle.properties
+
       - name: Build standalone APK
         working-directory: android-source
         run: |
