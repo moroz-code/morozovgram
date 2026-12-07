@@ -100,6 +100,9 @@ class Handler(BaseHTTPRequestHandler):
                 try: uid = int(data.get("user_id", 0))
                 except (TypeError, ValueError): uid = 0
                 if uid <= 0 or uid > 2**63-1: return response(self, 400, {"error":"invalid_user_id"})
+                existing = c.execute("SELECT user_id FROM devices WHERE user_id=?", (uid,)).fetchone()
+                if existing is not None and self.auth(c) != uid:
+                    return response(self, 409, {"error":"device_already_registered"})
                 token = secrets.token_urlsafe(36)
                 code = "%06d" % secrets.randbelow(1000000)
                 c.execute("INSERT INTO devices(user_id,token_hash,pair_code_hash,pair_code_expires,created) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET token_hash=excluded.token_hash,pair_code_hash=excluded.pair_code_hash,pair_code_expires=excluded.pair_code_expires,created=excluded.created", (uid,digest(token),digest(code),int(time.time())+600,int(time.time())))
