@@ -28,6 +28,8 @@ def main():
             sb,b=request(base+"/v1/register","POST",body={"user_id":20202})
             assert sa==sb==201 and len(a["token"])>=32 and a["device_id"]
             assert request(base+"/v1/pair","POST",a["token"],{"code":b["pair_code"]})[0]==200
+            assert request(base+"/v1/peers",token=a["token"])[1]["peers"]==[b["device_id"]]
+            assert request(base+"/v1/peers",token=b["token"])[1]["peers"]==[a["device_id"]]
             payload={"kind":"star_gift","gift_blob":"AQID","caption":"test"}
             status,sent=request(base+"/v1/send","POST",a["token"],{"recipient_device_id":b["device_id"],"payload":payload})
             assert status==201
