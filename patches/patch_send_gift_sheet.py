@@ -3,6 +3,12 @@ from pathlib import Path
 path = Path("TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java")
 source = path.read_text()
 
+imports_anchor = "import org.telegram.messenger.MessageObject;\n"
+imports_replacement = imports_anchor + "import org.telegram.messenger.MorozGiftCodec;\nimport org.telegram.messenger.MorozGiftRelayClient;\n"
+if source.count(imports_anchor) != 1:
+    raise SystemExit("SendGiftSheet import anchor changed")
+source = source.replace(imports_anchor, imports_replacement, 1)
+
 anchor = """        button.setOnClickListener(v -> {
 """
 if source.count(anchor) != 1:
