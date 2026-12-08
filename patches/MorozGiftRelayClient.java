@@ -113,6 +113,30 @@ public final class MorozGiftRelayClient {
     }
 
     /**
+     * Decode relay inbox items and insert each gift into the matching private dialog.
+     * The sender's Telegram account ID is carried inside the paired-device payload.
+     */
+    public static JSONArray restoreInboxItems(int account, JSONArray items) throws Exception {
+        JSONArray acknowledged = new JSONArray();
+        if (items == null) return acknowledged;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            JSONObject payload = item.optJSONObject("payload");
+            if (payload == null || !"telegram_star_gift_action".equals(payload.optString("type"))
+                    || payload.optInt("version") != 1) continue;
+            long senderUserId = payload.optLong("sender_user_id", 0);
+            String encodedAction = payload.optString("action_tl", "");
+            long relayId = item.optLong("id", 0);
+            if (senderUserId <= 0 || relayId <= 0 || encodedAction.isEmpty()) continue;
+            TLRPC.MessageAction action = MorozGiftCodec.decodeAction(encodedAction);
+            restoreGiftMessage(account, senderUserId, senderUserId, action, item.optInt("created", 0));
+            acknowledged.put(relayId);
+        }
+        return acknowledged;
+    }
+
+    /**
      * Rebuild a received payload as a normal local Telegram service message.
      * The dialog must be a private chat with senderUserId.
      */
