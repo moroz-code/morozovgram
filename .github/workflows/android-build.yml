@@ -118,55 +118,67 @@ jobs:
 
           message_object = Path('TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java')
           source = message_object.read_text()
-          anchor = """        if (messageText == null) {
-              messageText = "";
-          }
-
-          isEmbedVideoCached = null;"""
-          replacement = """        if (messageText == null) {
-              messageText = "";
-          }
-          messageText = MorozGiftRenderer.decorate(this, messageText);
-
-          isEmbedVideoCached = null;"""
+          anchor = "\\n".join((
+              "        if (messageText == null) {",
+              '            messageText = "";',
+              "        }",
+              "",
+              "        isEmbedVideoCached = null;",
+          ))
+          replacement = "\\n".join((
+              "        if (messageText == null) {",
+              '            messageText = "";',
+              "        }",
+              "        messageText = MorozGiftRenderer.decorate(this, messageText);",
+              "",
+              "        isEmbedVideoCached = null;",
+          ))
           if source.count(anchor) != 1:
               raise SystemExit('Could not uniquely locate MessageObject message-text finalization')
           message_object.write_text(source.replace(anchor, replacement, 1))
 
           chat_cell = Path('TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java')
           cell_source = chat_cell.read_text()
-          cell_anchor = """    protected void onDraw(Canvas canvas) {
-              drawInternal(canvas);
-          }"""
-          cell_replacement = """    protected void onDraw(Canvas canvas) {
-              drawInternal(canvas);
-              if (currentMessageObject != null
-                      && org.telegram.messenger.MorozGiftRenderer.needsAnimation(currentMessageObject.messageText)) {
-                  postInvalidateOnAnimation();
-              }
-          }"""
+          cell_anchor = "\\n".join((
+              "    protected void onDraw(Canvas canvas) {",
+              "        drawInternal(canvas);",
+              "    }",
+          ))
+          cell_replacement = "\\n".join((
+              "    protected void onDraw(Canvas canvas) {",
+              "        drawInternal(canvas);",
+              "        if (currentMessageObject != null",
+              "                && org.telegram.messenger.MorozGiftRenderer.needsAnimation(currentMessageObject.messageText)) {",
+              "            postInvalidateOnAnimation();",
+              "        }",
+              "    }",
+          ))
           if cell_source.count(cell_anchor) != 1:
               raise SystemExit('Could not uniquely locate ChatMessageCell animation draw hook')
           chat_cell.write_text(cell_source.replace(cell_anchor, cell_replacement, 1))
 
           plugins = Path('TMessagesProj/src/main/java/app/nimarkogram/messenger/plugins/PluginsController.java')
           plugin_source = plugins.read_text()
-          plugin_anchor = """        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);
-          this.pluginsDir = file;
-          if (!file.exists()) {
-              this.pluginsDir.mkdirs();
-          }"""
-          plugin_replacement = """        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);
-          this.pluginsDir = file;
-          if (!file.exists()) {
-              this.pluginsDir.mkdirs();
-          }
-          String legacyGiftPluginKey = PREF_PLUGIN_ENABLED_KEY_PREFIX + "visual_gifts";
-          this.preferences.edit().putBoolean(legacyGiftPluginKey, false).commit();
-          File legacyGiftPlugin = new File(this.pluginsDir, "visual_gifts.py");
-          if (legacyGiftPlugin.exists() && !legacyGiftPlugin.delete()) {
-              FileLog.w("Morozovgram: could not remove obsolete local-only Visual Gifts plugin");
-          }"""
+          plugin_anchor = "\\n".join((
+              "        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);",
+              "        this.pluginsDir = file;",
+              "        if (!file.exists()) {",
+              "            this.pluginsDir.mkdirs();",
+              "        }",
+          ))
+          plugin_replacement = "\\n".join((
+              "        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);",
+              "        this.pluginsDir = file;",
+              "        if (!file.exists()) {",
+              "            this.pluginsDir.mkdirs();",
+              "        }",
+              '        String legacyGiftPluginKey = PREF_PLUGIN_ENABLED_KEY_PREFIX + "visual_gifts";',
+              "        this.preferences.edit().putBoolean(legacyGiftPluginKey, false).commit();",
+              '        File legacyGiftPlugin = new File(this.pluginsDir, "visual_gifts.py");',
+              "        if (legacyGiftPlugin.exists() && !legacyGiftPlugin.delete()) {",
+              '            FileLog.w("Morozovgram: could not remove obsolete local-only Visual Gifts plugin");',
+              "        }",
+          ))
           if plugin_source.count(plugin_anchor) != 1:
               raise SystemExit('Could not uniquely locate legacy Visual Gifts plugin cleanup point')
           plugins.write_text(plugin_source.replace(plugin_anchor, plugin_replacement, 1))
