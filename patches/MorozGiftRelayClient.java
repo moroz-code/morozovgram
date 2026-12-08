@@ -233,6 +233,40 @@ public final class MorozGiftRelayClient {
         return object;
     }
 
+    /** Insert the outgoing counterpart locally on the sender's device. */
+    public static MessageObject addLocalSentGiftMessage(int account, long dialogId,
+                                                        TLRPC.MessageAction action, int date) {
+        if (dialogId <= 0 || (!(action instanceof TLRPC.TL_messageActionStarGift)
+                && !(action instanceof TLRPC.TL_messageActionStarGiftUnique))) {
+            throw new IllegalArgumentException("Invalid outgoing visual gift");
+        }
+        TLRPC.TL_messageService message = new TLRPC.TL_messageService();
+        int localId = UserConfig.getInstance(account).getNewMessageId();
+        message.id = localId;
+        message.local_id = localId;
+        message.dialog_id = dialogId;
+        message.from_id = MessagesController.getInstance(account).getPeer(
+                UserConfig.getInstance(account).getClientUserId());
+        message.peer_id = MessagesController.getInstance(account).getPeer(dialogId);
+        message.action = action;
+        if (action instanceof TLRPC.TL_messageActionStarGift) {
+            ((TLRPC.TL_messageActionStarGift) action).forceIn = true;
+        }
+        message.date = date > 0 ? date : ConnectionsManager.getInstance(account).getCurrentTime();
+        message.unread = false;
+        message.out = true;
+        message.flags |= 256;
+        MessageObject object = new MessageObject(account, message, false, false);
+        ArrayList<MessageObject> objects = new ArrayList<>();
+        objects.add(object);
+        ArrayList<TLRPC.Message> messages = new ArrayList<>();
+        messages.add(message);
+        AndroidUtilities.runOnUIThread(() -> MessagesController.getInstance(account)
+                .updateInterfaceWithMessages(dialogId, objects, 0));
+        MessagesStorage.getInstance(account).putMessages(messages, false, true, false, 0, false, 0, 0);
+        return object;
+    }
+
     /**
      * Poll while the Android process is alive. Messages are reconstructed with the
      * standard Telegram service-message action, then acknowledged on the relay.
