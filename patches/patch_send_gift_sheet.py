@@ -85,6 +85,13 @@ methods = r'''    private void sendVisualGift() {
                                 android.widget.Toast.LENGTH_LONG).show();
                         return;
                     }
+                    try {
+                        MorozGiftRelayClient.addLocalSentGiftMessage(currentAccount, dialogId, visualAction, 0);
+                    } catch (Throwable localError) {
+                        android.widget.Toast.makeText(getContext(),
+                                "Подарок доставлен, но локально не добавлен: " + localError.getMessage(),
+                                android.widget.Toast.LENGTH_LONG).show();
+                    }
                     android.widget.Toast.makeText(getContext(),
                             "Визуальный подарок отправлен", android.widget.Toast.LENGTH_SHORT).show();
                     if (closeParentSheet != null) closeParentSheet.run();
