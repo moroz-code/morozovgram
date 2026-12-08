@@ -1,31 +1,27 @@
 # Morozovgram
 
-Android-клиент на базе открытого проекта [NimarkoGram](https://github.com/Ettacent/NimarkoGram).
+Неофициальный Android-клиент на базе [NimarkoGram](https://github.com/Ettacent/NimarkoGram).
 
-## Статус
+## Что встроено
 
-Репозиторий настроен для автоматической сборки исходной версии NimarkoGram. Это пока **базовая сборка upstream**, а не готовый Morozovgram: брендирование и пользовательские функции ещё не внесены в Android-исходники.
+- Отдельное имя приложения **Morozovgram** и собственный Android package ID.
+- Предустановленный плагин **Visual Gifts** — вкладка `visual` в штатном окне подарков Telegram.
+- Плагин использует выбранный в Telegram подарок и создаёт его локальное визуальное сообщение в открытом личном чате.
+- Обычная вкладка Telegram остаётся для штатной отправки подарков.
 
-## Получение APK
+**Важно:** режим `visual` работает только локально в этом клиенте. Он не отправляет подарок собеседнику, не создаёт серверную транзакцию и не списывает Stars. Это визуальная запись в локальной истории чата. Для настоящей доставки нужно переключаться на обычную вкладку Telegram.
 
-1. В настройках репозитория откройте **Settings → Secrets and variables → Actions**.
-2. Добавьте два Repository secrets:
-   - `TELEGRAM_API_ID` — API ID из [my.telegram.org](https://my.telegram.org).
-   - `TELEGRAM_API_HASH` — API hash из того же приложения.
-3. Откройте **Actions → Android APK build → Run workflow**.
-4. После успешной сборки скачайте артефакт `nimarkogram-upstream-baseline`.
+## Сборка APK
 
-Секреты не нужно публиковать в README, коммитах или сообщениях.
+GitHub Actions собирает standalone APK из исходников NimarkoGram и встраивает Visual Gifts в приложение. Результат появляется в артефакте `morozovgram-android-apk` в запуске **Android APK build**.
 
-## План Morozovgram
+Для сборки нужны Repository secrets:
 
-- Название, иконка и оформление Morozovgram.
-- Локальная корона/значок рядом с именем.
-- Карточки кастомных подарков по команде `gift <slug> <caption>`, включая мишек, кольца, сердечки и собственные подарки.
-- Сохранение обычных Telegram Gifts без подмены настоящих платежей и отправок.
+- `TELEGRAM_API_ID` — API ID приложения с [my.telegram.org](https://my.telegram.org).
+- `TELEGRAM_API_HASH` — API hash того же приложения.
 
-Кастомные карточки — визуальная функция только для клиентов Morozovgram; они не являются настоящими Telegram Gifts и не переводят Stars.
+Не публикуйте эти значения в коммитах, README или сообщениях.
 
 ## Лицензии и происхождение
 
-Исходная база NimarkoGram распространяется по GPL-2.0; сохраняйте исходные уведомления об авторских правах и лицензиях. Morozovgram не является официальным приложением Telegram.
+NimarkoGram распространяется по GPL-2.0. Сохраняйте исходные уведомления об авторских правах и лицензиях. Morozovgram — независимый неофициальный клиент и не связан с Telegram Messenger Inc.
