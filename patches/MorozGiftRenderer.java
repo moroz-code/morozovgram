@@ -1,4 +1,4 @@
-/* Morozovgram local gift cards: presentation only, no Telegram Gift or Stars transaction. */
+/* Server-synced Morozovgram gift cards rendered from ordinary chat messages. */
 package org.telegram.messenger;
 
 import android.graphics.Canvas;
@@ -171,6 +171,19 @@ public final class MorozGiftRenderer {
             String serial = slug.length() > 25 ? slug.substring(0, 25) : slug;
             float serialWidth = text.measureText(serial);
             canvas.drawText(serial, x + (width - serialWidth) / 2f, cardTop + AndroidUtilities.dp(148), text);
+
+            float buttonLeft = x + AndroidUtilities.dp(62);
+            float buttonTop = cardTop + AndroidUtilities.dp(154);
+            rect.set(buttonLeft, buttonTop, x + width - AndroidUtilities.dp(62),
+                    buttonTop + AndroidUtilities.dp(22));
+            fill.setColor(0x36FFFFFF);
+            canvas.drawRoundRect(rect, AndroidUtilities.dp(11), AndroidUtilities.dp(11), fill);
+            text.setTextSize(AndroidUtilities.dp(9)); text.setAlpha(255);
+            String button = "ПОСМОТРЕТЬ";
+            float buttonWidth = text.measureText(button);
+            canvas.drawText(button, x + (width - buttonWidth) / 2f,
+                    buttonTop + AndroidUtilities.dp(14.5f), text);
+
             canvas.restoreToCount(save);
         }
     }
