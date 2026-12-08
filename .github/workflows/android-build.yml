@@ -3,11 +3,12 @@ name: Android APK build
 on:
   workflow_dispatch:
   push:
-    branches: [main, visual-gifts-relay]
+    branches: [main, visual-gifts-relay, visual-gifts-combined]
     paths:
       - ".github/workflows/android-build.yml"
       - "README.md"
       - "patches/**"
+      - "plugins/**"
 
 concurrency:
   group: morozovgram-android-${{ github.ref }}
@@ -103,14 +104,19 @@ jobs:
           app.write_text(data.replace(unsigned, signed, 1))
           PY
 
-      - name: Apply native Telegram gift transport integration
+      - name: Bundle Visual Gifts and wire paired native relay
         working-directory: android-source
         run: |
+          mkdir -p TMessagesProj/src/main/assets
+          python3 ../morozovgram/patches/patch_visual_gifts_relay.py ../morozovgram/plugins/visual_gifts.py
+          cp ../morozovgram/plugins/visual_gifts.py TMessagesProj/src/main/assets/visual_gifts.py
           cp ../morozovgram/patches/MorozGiftCodec.java TMessagesProj/src/main/java/org/telegram/messenger/
           cp ../morozovgram/patches/MorozGiftRelayClient.java TMessagesProj/src/main/java/org/telegram/messenger/
           python3 ../morozovgram/patches/patch_send_gift_sheet.py
           python3 ../morozovgram/patches/patch_star_gift_sheet.py
           python3 ../morozovgram/patches/patch_application_loader.py
+          python3 ../morozovgram/patches/patch_bundle_visual_plugin.py TMessagesProj/src/main/java/app/nimarkogram/messenger/plugins/PluginsController.java
+          python3 -m py_compile ../morozovgram/plugins/visual_gifts.py ../morozovgram/patches/patch_visual_gifts_relay.py
 
       - name: Tune Gradle memory for hosted runner
         working-directory: android-source
