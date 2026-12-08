@@ -3,6 +3,7 @@ package org.telegram.messenger;
 import android.util.Base64;
 
 import org.telegram.tgnet.NativeByteBuffer;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
 
 /**
