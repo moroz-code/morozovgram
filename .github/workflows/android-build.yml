@@ -118,14 +118,14 @@ jobs:
 
           message_object = Path('TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java')
           source = message_object.read_text()
-          anchor = "\\n".join((
+          anchor = "\n".join((
               "        if (messageText == null) {",
               '            messageText = "";',
               "        }",
               "",
               "        isEmbedVideoCached = null;",
           ))
-          replacement = "\\n".join((
+          replacement = "\n".join((
               "        if (messageText == null) {",
               '            messageText = "";',
               "        }",
@@ -139,12 +139,12 @@ jobs:
 
           chat_cell = Path('TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java')
           cell_source = chat_cell.read_text()
-          cell_anchor = "\\n".join((
+          cell_anchor = "\n".join((
               "    protected void onDraw(Canvas canvas) {",
               "        drawInternal(canvas);",
               "    }",
           ))
-          cell_replacement = "\\n".join((
+          cell_replacement = "\n".join((
               "    protected void onDraw(Canvas canvas) {",
               "        drawInternal(canvas);",
               "        if (currentMessageObject != null",
@@ -159,14 +159,14 @@ jobs:
 
           plugins = Path('TMessagesProj/src/main/java/app/nimarkogram/messenger/plugins/PluginsController.java')
           plugin_source = plugins.read_text()
-          plugin_anchor = "\\n".join((
+          plugin_anchor = "\n".join((
               "        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);",
               "        this.pluginsDir = file;",
               "        if (!file.exists()) {",
               "            this.pluginsDir.mkdirs();",
               "        }",
           ))
-          plugin_replacement = "\\n".join((
+          plugin_replacement = "\n".join((
               "        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);",
               "        this.pluginsDir = file;",
               "        if (!file.exists()) {",
