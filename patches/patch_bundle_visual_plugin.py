@@ -32,22 +32,24 @@ if "private void installBundledVisualGiftsPlugin()" not in source:
                 return;
             }
             File bundledPlugin = new File(this.pluginsDir, "visual_gifts.py");
-            if (!bundledPlugin.isFile()) {
-                try (java.io.InputStream input =
-                             ApplicationLoader.applicationContext.getAssets().open("visual_gifts.py");
-                     java.io.FileOutputStream output =
-                             new java.io.FileOutputStream(bundledPlugin)) {
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = input.read(buffer)) != -1) {
-                        output.write(buffer, 0, count);
-                    }
-                    output.flush();
+            // Refresh the bundled file on app updates so an older local-only
+            // Visual Gifts plugin cannot shadow the paired-relay version.
+            try (java.io.InputStream input =
+                         ApplicationLoader.applicationContext.getAssets().open("visual_gifts.py");
+                 java.io.FileOutputStream output =
+                         new java.io.FileOutputStream(bundledPlugin)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
                 }
+                output.flush();
             }
             String enabledKey = PREF_PLUGIN_ENABLED_KEY_PREFIX + "visual_gifts";
-            if (!this.preferences.contains(enabledKey)) {
-                this.preferences.edit().putBoolean(enabledKey, true).apply();
+            String migrationKey = "moroz_visual_gifts_auto_enabled_v1";
+            if (!this.preferences.getBoolean(migrationKey, false)) {
+                this.preferences.edit().putBoolean(enabledKey, true)
+                        .putBoolean(migrationKey, true).apply();
             }
             FileLog.d("Morozovgram: bundled Visual Gifts plugin installed");
         } catch (Throwable error) {
