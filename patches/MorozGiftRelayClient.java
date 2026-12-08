@@ -103,6 +103,27 @@ public final class MorozGiftRelayClient {
                 .getJSONArray("items"), callback);
     }
 
+    public void pollAndRestore(int account, long afterId, Callback<Integer> callback) {
+        poll(afterId, (items, error) -> {
+            if (error != null) {
+                if (callback != null) callback.onResult(null, error);
+                return;
+            }
+            try {
+                JSONArray ids = restoreInboxItems(account, items);
+                if (ids.length() == 0) {
+                    if (callback != null) callback.onResult(0, null);
+                    return;
+                }
+                acknowledge(ids, (ok, ackError) -> {
+                    if (callback != null) callback.onResult(ackError == null ? ids.length() : null, ackError);
+                });
+            } catch (Throwable t) {
+                if (callback != null) callback.onResult(null, t);
+            }
+        });
+    }
+
     public void acknowledge(JSONArray ids, Callback<Boolean> callback) {
         execute(() -> {
             JSONObject body = new JSONObject();
