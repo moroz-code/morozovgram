@@ -99,11 +99,13 @@ jobs:
           app.write_text(data.replace(unsigned, signed, 1))
           PY
 
-      - name: Apply native Telegram gift transport codec
+      - name: Apply native Telegram gift transport integration
         working-directory: android-source
         run: |
           cp ../morozovgram/patches/MorozGiftCodec.java TMessagesProj/src/main/java/org/telegram/messenger/
           cp ../morozovgram/patches/MorozGiftRelayClient.java TMessagesProj/src/main/java/org/telegram/messenger/
+          python3 ../morozovgram/patches/patch_send_gift_sheet.py
+          python3 ../morozovgram/patches/patch_application_loader.py
 
       - name: Tune Gradle memory for hosted runner
         working-directory: android-source
