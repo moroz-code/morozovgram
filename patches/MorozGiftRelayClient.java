@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -315,6 +316,68 @@ public final class MorozGiftRelayClient {
                 }
             }
         }, 5000);
+    }
+
+    /**
+     * Entry point used by the bundled Visual Gifts plugin. It sends the native
+     * Telegram action through the paired relay, then inserts the outgoing native
+     * service message locally only after the relay accepted the gift.
+     */
+    public static void sendFromPlugin(int account, long recipientUserId, TLRPC.MessageAction action) {
+        Context app = ApplicationLoader.applicationContext;
+        if (app == null || recipientUserId <= 0 || action == null) {
+            return;
+        }
+        try {
+            MorozGiftRelayClient relay = new MorozGiftRelayClient(app, null);
+            if (!relay.isRegistered()) {
+                AndroidUtilities.runOnUIThread(() -> Toast.makeText(app,
+                        "Сначала настрой визуальные подарки и свяжи второе устройство",
+                        Toast.LENGTH_LONG).show());
+                return;
+            }
+            relay.refreshPairedPeer((peer, peerError) -> {
+                if (peerError != null || peer == null || peer.isEmpty()) {
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(app,
+                            "Нет связанного устройства. Открой настройку визуального подарка и введи код второго устройства",
+                            Toast.LENGTH_LONG).show());
+                    return;
+                }
+                final TLRPC.MessageAction copy;
+                try {
+                    copy = MorozGiftCodec.decodeAction(MorozGiftCodec.encodeAction(action));
+                } catch (Throwable codecError) {
+                    FileLog.e("MorozGiftRelay: cannot clone plugin gift action", codecError);
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(app,
+                            "Не удалось подготовить подарок", Toast.LENGTH_LONG).show());
+                    return;
+                }
+                relay.send(account, recipientUserId, copy, (id, sendError) -> {
+                    if (sendError != null) {
+                        FileLog.e("MorozGiftRelay: plugin gift send failed", sendError);
+                        Toast.makeText(app,
+                                "Не удалось доставить подарок: " + sendError.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    try {
+                        addLocalSentGiftMessage(account, recipientUserId, copy, 0);
+                        Toast.makeText(app, "Визуальный подарок отправлен",
+                                Toast.LENGTH_SHORT).show();
+                    } catch (Throwable localError) {
+                        FileLog.e("MorozGiftRelay: cannot add local outgoing gift", localError);
+                        Toast.makeText(app,
+                                "Подарок доставлен, но не добавлен в исходящий чат",
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
+        } catch (Throwable t) {
+            FileLog.e("MorozGiftRelay: plugin send setup failed", t);
+            AndroidUtilities.runOnUIThread(() -> Toast.makeText(app,
+                    "Визуальные подарки не настроены: " + t.getMessage(),
+                    Toast.LENGTH_LONG).show());
+        }
     }
 
     private String auth() {
