@@ -3,7 +3,7 @@ name: Android APK build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, visual-gifts-relay]
     paths:
       - ".github/workflows/android-build.yml"
       - "README.md"
@@ -102,7 +102,7 @@ jobs:
       - name: Apply private-chat gift cards
         working-directory: android-source
         run: |
-          cp ../morozovgram/patches/MorozGiftRenderer.java TMessagesProj/src/main/java/org/telegram/messenger/
+          cp ../morozovgram/patches/MorozGiftRenderer.java TMessagesProj/src/main/java/org/telegram/messenger/\n          cp ../morozovgram/patches/MorozGiftCodec.java TMessagesProj/src/main/java/org/telegram/messenger/
           python3 - <<'PY'
           from pathlib import Path
           target = Path('TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java')
