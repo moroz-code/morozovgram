@@ -116,7 +116,8 @@ jobs:
           python3 ../morozovgram/patches/patch_star_gift_sheet.py
           python3 ../morozovgram/patches/patch_application_loader.py
           python3 ../morozovgram/patches/patch_bundle_visual_plugin.py TMessagesProj/src/main/java/app/nimarkogram/messenger/plugins/PluginsController.java
-          python3 -m py_compile ../morozovgram/plugins/visual_gifts.py ../morozovgram/patches/patch_visual_gifts_relay.py
+          python3 ../morozovgram/patches/patch_enable_visual_plugin_engine.py
+          python3 -m py_compile ../morozovgram/plugins/visual_gifts.py ../morozovgram/patches/patch_visual_gifts_relay.py ../morozovgram/patches/patch_enable_visual_plugin_engine.py
 
       - name: Tune Gradle memory for hosted runner
         working-directory: android-source
