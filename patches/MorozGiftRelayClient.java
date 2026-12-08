@@ -111,6 +111,39 @@ public final class MorozGiftRelayClient {
         }, callback);
     }
 
+    /**
+     * Rebuild a received payload as a normal local Telegram service message.
+     * The dialog must be a private chat with senderUserId.
+     */
+    public static MessageObject restoreGiftMessage(int account, long dialogId, long senderUserId,
+                                                   TLRPC.MessageAction action, int date) {
+        if (!(action instanceof TLRPC.TL_messageActionStarGift)
+                && !(action instanceof TLRPC.TL_messageActionStarGiftUnique)) {
+            throw new IllegalArgumentException("Unsupported gift action");
+        }
+        TLRPC.TL_messageService message = new TLRPC.TL_messageService();
+        int localId = UserConfig.getInstance(account).getNewMessageId();
+        message.id = localId;
+        message.local_id = localId;
+        message.dialog_id = dialogId;
+        message.from_id = MessagesController.getInstance(account).getPeer(senderUserId);
+        message.peer_id = MessagesController.getInstance(account).getPeer(UserConfig.getInstance(account).getClientUserId());
+        message.action = action;
+        message.date = date > 0 ? date : ConnectionsManager.getInstance(account).getCurrentTime();
+        message.unread = true;
+        message.out = false;
+        message.flags |= 256;
+        MessageObject object = new MessageObject(account, message, false, false);
+        ArrayList<MessageObject> objects = new ArrayList<>();
+        objects.add(object);
+        ArrayList<TLRPC.Message> messages = new ArrayList<>();
+        messages.add(message);
+        AndroidUtilities.runOnUIThread(() -> MessagesController.getInstance(account)
+                .updateInterfaceWithMessages(dialogId, objects, 0));
+        MessagesStorage.getInstance(account).putMessages(messages, false, true, false, 0, false, 0, 0);
+        return object;
+    }
+
     private String auth() {
         String token = preferences.getString(KEY_TOKEN, "");
         if (token.isEmpty()) throw new IllegalStateException("Device is not registered");
