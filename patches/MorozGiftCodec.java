@@ -13,6 +13,64 @@ import org.telegram.tgnet.tl.TL_stars;
 public final class MorozGiftCodec {
     private MorozGiftCodec() {}
 
+    public static String encodeAction(TLRPC.MessageAction action) {
+        if (!(action instanceof TLRPC.TL_messageActionStarGift)
+                && !(action instanceof TLRPC.TL_messageActionStarGiftUnique)) {
+            throw new IllegalArgumentException("Only native Telegram StarGift actions are supported");
+        }
+        NativeByteBuffer buffer = null;
+        try {
+            buffer = new NativeByteBuffer(action.getObjectSize());
+            action.serializeToStream(buffer);
+            int length = buffer.position();
+            byte[] bytes = new byte[length];
+            buffer.position(0);
+            buffer.readBytes(bytes, true);
+            return Base64.encodeToString(bytes, Base64.NO_WRAP);
+        } catch (Exception e) {
+            throw new IllegalStateException("Unable to serialize Telegram gift action", e);
+        } finally {
+            if (buffer != null) {
+                buffer.reuse();
+            }
+        }
+    }
+
+    public static TLRPC.MessageAction decodeAction(String encoded) {
+        if (encoded == null || encoded.isEmpty()) {
+            throw new IllegalArgumentException("encoded action is empty");
+        }
+        byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
+        if (bytes.length < 4 || bytes.length > 700 * 1024) {
+            throw new IllegalArgumentException("Invalid gift action payload size");
+        }
+        NativeByteBuffer buffer = null;
+        try {
+            buffer = new NativeByteBuffer(bytes.length);
+            buffer.writeBytes(bytes);
+            buffer.position(0);
+            int constructor = buffer.readInt32(true);
+            TLRPC.MessageAction action = TLRPC.MessageAction.TLdeserialize(buffer, constructor, true);
+            if (!(action instanceof TLRPC.TL_messageActionStarGift)
+                    && !(action instanceof TLRPC.TL_messageActionStarGiftUnique)) {
+                throw new IllegalArgumentException("Payload is not a Telegram StarGift action");
+            }
+            if (buffer.hasRemaining()) {
+                throw new IllegalArgumentException("Trailing data in gift action payload");
+            }
+            return action;
+        } catch (Exception e) {
+            if (e instanceof IllegalArgumentException) {
+                throw (IllegalArgumentException) e;
+            }
+            throw new IllegalArgumentException("Unable to deserialize Telegram gift action", e);
+        } finally {
+            if (buffer != null) {
+                buffer.reuse();
+            }
+        }
+    }
+
     public static String encode(TL_stars.StarGift gift) {
         if (gift == null) {
             throw new IllegalArgumentException("gift == null");
