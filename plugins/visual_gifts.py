@@ -1008,3 +1008,25 @@ class VisualGiftsPlugin(BasePlugin):
                         try:
                             inst.processNewMessages(arr, True, False)
                         except Exception:
+                            pass
+            except Exception:
+                pass
+
+            try:
+                NotificationCenter.getInstance(account).postNotificationName(
+                    NotificationCenter.dialogsNeedReload
+                )
+            except Exception:
+                pass
+
+            return storage_ok or ui_ok
+        except Exception:
+            return False
+
+
+def create_plugin():
+    return VisualGiftsPlugin()
+
+
+def get_plugin():
+    return VisualGiftsPlugin()
