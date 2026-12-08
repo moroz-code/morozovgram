@@ -97,6 +97,15 @@ jobs:
           if unsigned not in data:
               raise SystemExit('Could not locate standalone signing configuration')
           app.write_text(data.replace(unsigned, signed, 1))
+          config = Path('TMessagesProj/src/main/java/app/nimarkogram/messenger/AppConfig.java')
+          config_data = config.read_text()
+          plugins_off = 'public static boolean pluginsEngine = getPreferences().getBoolean("pluginsEngine", false);'
+          plugins_on = 'public static boolean pluginsEngine = getPreferences().getBoolean("pluginsEngine", true);'
+          if plugins_off in config_data:
+              config_data = config_data.replace(plugins_off, plugins_on, 1)
+          elif plugins_on not in config_data:
+              raise SystemExit('Could not locate plugin-engine default setting')
+          config.write_text(config_data)
           PY
 
 
