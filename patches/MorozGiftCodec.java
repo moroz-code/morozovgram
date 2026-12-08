@@ -42,7 +42,7 @@ public final class MorozGiftCodec {
             throw new IllegalArgumentException("encoded action is empty");
         }
         byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
-        if (bytes.length < 4 || bytes.length > 700 * 1024) {
+        if (bytes.length < 4 || bytes.length > 550 * 1024) {
             throw new IllegalArgumentException("Invalid gift action payload size");
         }
         NativeByteBuffer buffer = null;
@@ -104,7 +104,7 @@ public final class MorozGiftCodec {
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid gift payload encoding", e);
         }
-        if (bytes.length < 4 || bytes.length > 700 * 1024) {
+        if (bytes.length < 4 || bytes.length > 550 * 1024) {
             throw new IllegalArgumentException("Invalid gift payload size");
         }
 
