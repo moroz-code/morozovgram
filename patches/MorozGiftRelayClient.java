@@ -13,7 +13,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.ExecutorService;
+import java.util.ArrayList;\nimport java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
@@ -82,13 +82,13 @@ public final class MorozGiftRelayClient {
         }, callback);
     }
 
-    public void send(TLRPC.MessageAction giftAction, Callback<Long> callback) {
+    public void send(int account, TLRPC.MessageAction giftAction, Callback<Long> callback) {
         execute(() -> {
             String peer = preferences.getString(KEY_PEER, "");
             if (peer.isEmpty()) throw new IllegalStateException("No paired device");
             JSONObject payload = new JSONObject();
             payload.put("type", "telegram_star_gift_action");
-            payload.put("version", 1);
+            payload.put("version", 1);\n            payload.put("sender_user_id", UserConfig.getInstance(account).getClientUserId());
             payload.put("action_tl", MorozGiftCodec.encodeAction(giftAction));
             JSONObject body = new JSONObject();
             body.put("recipient_device_id", peer);
