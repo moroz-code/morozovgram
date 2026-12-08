@@ -37,6 +37,12 @@ replacement = """        });
 
 source = source.replace(end_anchor, replacement, 1)
 
+padding_anchor = "        recyclerListView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, dp(48 + 10 + 10 + (starGift != null && starGift.limited && limitContainerWrapper == null ? 30 + 10 : 0)));"
+padding_replacement = "        recyclerListView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, dp(48 + 10 + 10 + (starGift != null && starGift.limited && limitContainerWrapper == null ? 30 + 10 : 0) + (starGift != null && dialogId > 0 ? 44 + 10 : 0)));"
+if source.count(padding_anchor) != 1:
+    raise SystemExit("SendGiftSheet list padding anchor changed")
+source = source.replace(padding_anchor, padding_replacement, 1)
+
 method_anchor = """    private void buyStarGift() {
 """
 if source.count(method_anchor) != 1:
