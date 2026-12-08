@@ -114,6 +114,7 @@ methods = r'''    private void sendVisualGift() {
                     dismiss();
                 });
             } catch (Throwable t) {
+                visualGiftSending = false;
                 android.widget.Toast.makeText(getContext(),
                         "Ошибка подготовки подарка: " + t.getMessage(),
                         android.widget.Toast.LENGTH_LONG).show();
