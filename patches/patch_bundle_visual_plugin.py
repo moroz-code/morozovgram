@@ -10,14 +10,12 @@ source = path.read_text(encoding="utf-8")
 
 anchor = """        if (!file.exists()) {
             this.pluginsDir.mkdirs();
-        }
-        List<PluginsEngine> engineSnapshot =
-                new ArrayList<>(engines.values());"""
-call = "        installBundledVisualGiftsPlugin();\n"
+        }"""
+call = "        installBundledVisualGiftsPlugin();"
 if call not in source:
     if source.count(anchor) != 1:
         raise SystemExit("Cannot uniquely locate PluginsController initialization point")
-    source = source.replace(anchor, call + anchor, 1)
+    source = source.replace(anchor, anchor + "\\n" + call, 1)
 
 method_marker = "    public File getPluginsDir() {"
 if "private void installBundledVisualGiftsPlugin()" not in source:
