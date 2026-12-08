@@ -114,7 +114,7 @@ public final class MorozGiftRelayClient {
         }, callback);
     }
 
-    public void send(int account, TLRPC.MessageAction giftAction, Callback<Long> callback) {
+    public void send(int account, long recipientUserId, TLRPC.MessageAction giftAction, Callback<Long> callback) {
         execute(() -> {
             String peer = preferences.getString(KEY_PEER, "");
             if (peer.isEmpty()) throw new IllegalStateException("No paired device");
@@ -122,6 +122,7 @@ public final class MorozGiftRelayClient {
             payload.put("type", "telegram_star_gift_action");
             payload.put("version", 1);
             payload.put("sender_user_id", UserConfig.getInstance(account).getClientUserId());
+            payload.put("recipient_user_id", recipientUserId);
             payload.put("action_tl", MorozGiftCodec.encodeAction(giftAction));
             JSONObject body = new JSONObject();
             body.put("recipient_device_id", peer);
@@ -187,11 +188,20 @@ public final class MorozGiftRelayClient {
             if (payload == null || !"telegram_star_gift_action".equals(payload.optString("type"))
                     || payload.optInt("version") != 1) continue;
             long senderUserId = payload.optLong("sender_user_id", 0);
+            long recipientUserId = payload.optLong("recipient_user_id", 0);
             String encodedAction = payload.optString("action_tl", "");
             long relayId = item.optLong("id", 0);
-            if (senderUserId <= 0 || relayId <= 0 || encodedAction.isEmpty()) continue;
+            if (senderUserId <= 0 || recipientUserId <= 0 || relayId <= 0 || encodedAction.isEmpty()) continue;
+            long currentUserId = UserConfig.getInstance(account).getClientUserId();
             TLRPC.MessageAction action = MorozGiftCodec.decodeAction(encodedAction);
-            restoreGiftMessage(account, senderUserId, senderUserId, action, item.optInt("created", 0));
+            int date = item.optInt("created", 0);
+            if (currentUserId == recipientUserId) {
+                restoreGiftMessage(account, senderUserId, senderUserId, action, date);
+            } else if (currentUserId == senderUserId) {
+                addLocalSentGiftMessage(account, recipientUserId, action, date);
+            }
+            // A paired installation with an unrelated Telegram account must not show
+            // the gift in a mismatched chat; consume that relay item without rendering it.
             acknowledged.put(relayId);
         }
         return acknowledged;
