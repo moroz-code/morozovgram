@@ -2,6 +2,7 @@
 package org.telegram.messenger;
 
 import android.graphics.Canvas;
+import android.graphics.Path;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -9,6 +10,14 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.SystemClock;
+
+import org.telegram.ui.Components.RLottieDrawable;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -61,14 +70,16 @@ public final class MorozGiftRenderer {
         GiftCardSpan[] spans = ((Spanned) value).getSpans(0, value.length(), GiftCardSpan.class);
         if (spans == null) return false;
         for (GiftCardSpan span : spans) {
-            if (span != null && span.animationStartedAt != 0L && SystemClock.uptimeMillis() - span.animationStartedAt < 2600L) return true;
+            if (span != null && (span.downloadStarted && !span.downloadFinished
+                    || span.giftAnimation != null && span.giftAnimation.isRunning()
+                    || span.animationStartedAt != 0L && SystemClock.uptimeMillis() - span.animationStartedAt < 2600L)) return true;
         }
         return false;
     }
 
     private static final class GiftCardSpan extends ReplacementSpan {
         private static final int WIDTH_DP = 224;
-        private static final int HEIGHT_DP = 182;
+        private static final int HEIGHT_DP = 224;
         private final String slug;
         private final String title;
         private final String emoji;
@@ -80,6 +91,78 @@ public final class MorozGiftRenderer {
         private final Paint icon = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         private final RectF rect = new RectF();
         private long animationStartedAt;
+        private volatile boolean downloadStarted;
+        private volatile boolean downloadFinished;
+        private volatile RLottieDrawable giftAnimation;
+        private final Path clipPath = new Path();
+
+        private void loadGiftAnimation() {
+            if (downloadStarted) return;
+            downloadStarted = true;
+            Thread loader = new Thread(() -> {
+                File cacheDir = new File(ApplicationLoader.getFilesDirFixed(), "moroz_gifts");
+                File cacheFile = new File(cacheDir, slug.toLowerCase(Locale.US) + ".tgs");
+                HttpURLConnection connection = null;
+                try {
+                    if (!cacheDir.exists() && !cacheDir.mkdirs()) {
+                        throw new IllegalStateException("Cannot create gift cache");
+                    }
+                    if (!cacheFile.isFile() || cacheFile.length() == 0) {
+                        URL url = new URL("https://nft.fragment.com/gift/" + slug.toLowerCase(Locale.US) + ".tgs");
+                        connection = (HttpURLConnection) url.openConnection();
+                        connection.setConnectTimeout(8000);
+                        connection.setReadTimeout(12000);
+                        connection.setInstanceFollowRedirects(true);
+                        connection.setRequestProperty("User-Agent", "Morozovgram/1.0");
+                        connection.connect();
+                        if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                            throw new IllegalStateException("Gift animation HTTP " + connection.getResponseCode());
+                        }
+                        File temp = new File(cacheDir, cacheFile.getName() + ".tmp");
+                        try (InputStream input = connection.getInputStream();
+                             FileOutputStream output = new FileOutputStream(temp)) {
+                            byte[] buffer = new byte[8192];
+                            int total = 0;
+                            int count;
+                            while ((count = input.read(buffer)) != -1) {
+                                total += count;
+                                if (total > 5 * 1024 * 1024) {
+                                    throw new IllegalStateException("Gift animation is too large");
+                                }
+                                output.write(buffer, 0, count);
+                            }
+                        }
+                        if (!temp.renameTo(cacheFile)) {
+                            temp.delete();
+                            throw new IllegalStateException("Cannot store gift animation");
+                        }
+                    }
+                    if (!cacheFile.isFile() || cacheFile.length() == 0) {
+                        throw new IllegalStateException("Empty gift animation");
+                    }
+                    AndroidUtilities.runOnUIThread(() -> {
+                        try {
+                            RLottieDrawable animation = new RLottieDrawable(
+                                    cacheFile, null, AndroidUtilities.dp(WIDTH_DP),
+                                    AndroidUtilities.dp(HEIGHT_DP), null, false, null, 0, false);
+                            animation.setAutoRepeat(1);
+                            animation.start();
+                            giftAnimation = animation;
+                        } catch (Throwable ignored) {
+                            giftAnimation = null;
+                        }
+                        downloadFinished = true;
+                    });
+                } catch (Throwable ignored) {
+                    downloadFinished = true;
+                    cacheFile.delete();
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+            }, "MorozovgramGiftAnimation");
+            loader.setDaemon(true);
+            loader.start();
+        }
 
         GiftCardSpan(String slug) {
             this.slug = slug;
@@ -131,6 +214,7 @@ public final class MorozGiftRenderer {
             float height = AndroidUtilities.dp(HEIGHT_DP);
             float radius = AndroidUtilities.dp(18);
             float cardTop = y - height;
+            loadGiftAnimation();
             rect.set(x, cardTop, x + width, cardTop + height);
             int save = canvas.save();
             canvas.clipRect(rect);
@@ -143,6 +227,31 @@ public final class MorozGiftRenderer {
             canvas.drawRoundRect(rect, AndroidUtilities.dp(14), AndroidUtilities.dp(14), fill);
             rect.inset(-AndroidUtilities.dp(5), -AndroidUtilities.dp(5));
             canvas.drawRoundRect(rect, radius, radius, border);
+
+            RLottieDrawable animation = giftAnimation;
+            if (animation != null) {
+                int animationSave = canvas.save();
+                clipPath.reset();
+                clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+                canvas.clipPath(clipPath);
+                animation.setBounds((int) x, (int) cardTop, (int) (x + width), (int) (cardTop + height));
+                animation.draw(canvas);
+                canvas.restoreToCount(animationSave);
+                text.setTextSize(AndroidUtilities.dp(9)); text.setAlpha(220);
+                canvas.drawText("MOROZOVGRAM  /  GIFT", x + AndroidUtilities.dp(15), cardTop + AndroidUtilities.dp(22), text);
+                text.setTextSize(AndroidUtilities.dp(9)); text.setAlpha(255);
+                String button = "ПОСМОТРЕТЬ";
+                float buttonWidth = text.measureText(button);
+                float buttonTop = cardTop + height - AndroidUtilities.dp(24);
+                fill.setColor(0x66000000);
+                rect.set(x + AndroidUtilities.dp(62), buttonTop - AndroidUtilities.dp(15),
+                        x + width - AndroidUtilities.dp(62), buttonTop + AndroidUtilities.dp(2));
+                canvas.drawRoundRect(rect, AndroidUtilities.dp(9), AndroidUtilities.dp(9), fill);
+                canvas.drawText(button, x + (width - buttonWidth) / 2f, buttonTop - AndroidUtilities.dp(3), text);
+                canvas.restoreToCount(save);
+                return;
+            }
+
             fill.setColor(0x26FFFFFF);
             canvas.drawCircle(x + width * .82f, cardTop + height * .23f, AndroidUtilities.dp(26), fill);
             canvas.drawCircle(x + width * .15f, cardTop + height * .76f, AndroidUtilities.dp(19), fill);
