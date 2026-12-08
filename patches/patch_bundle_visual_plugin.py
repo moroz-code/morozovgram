@@ -8,9 +8,7 @@ path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
 )
 source = path.read_text(encoding="utf-8")
 
-anchor = """        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);
-        this.pluginsDir = file;
-        if (!file.exists()) {
+anchor = """        if (!file.exists()) {
             this.pluginsDir.mkdirs();
         }
         List<PluginsEngine> engineSnapshot =
