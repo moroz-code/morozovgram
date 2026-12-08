@@ -8,7 +8,12 @@ path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
 )
 source = path.read_text(encoding="utf-8")
 
-anchor = """        List<PluginsEngine> engineSnapshot =
+anchor = """        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);
+        this.pluginsDir = file;
+        if (!file.exists()) {
+            this.pluginsDir.mkdirs();
+        }
+        List<PluginsEngine> engineSnapshot =
                 new ArrayList<>(engines.values());"""
 call = "        installBundledVisualGiftsPlugin();\n"
 if call not in source:
