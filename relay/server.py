@@ -97,6 +97,16 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path)
         if path.path == "/health":
             return response(self, 200, {"ok": True, "service": "morozovgram-relay"})
+        if path.path == "/v1/peers":
+            with db() as c:
+                uid = self.auth(c)
+                if uid is None: return response(self, 401, {"error":"unauthorized"})
+                rows = c.execute(
+                    "SELECT device_a,device_b FROM pairs WHERE device_a=? OR device_b=?",
+                    (uid, uid)
+                ).fetchall()
+                peers = [r["device_b"] if r["device_a"] == uid else r["device_a"] for r in rows]
+                return response(self, 200, {"peers": peers})
         if path.path != "/v1/inbox": return response(self, 404, {"error":"not_found"})
         with db() as c:
             uid = self.auth(c)
