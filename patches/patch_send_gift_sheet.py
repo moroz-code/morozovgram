@@ -78,7 +78,7 @@ methods = r'''    private void sendVisualGift() {
                 // Clone the preview action so the relay cannot mutate the paid-send preview.
                 TLRPC.MessageAction visualAction = MorozGiftCodec.decodeAction(
                         MorozGiftCodec.encodeAction(action));
-                relay.send(currentAccount, visualAction, (id, sendError) -> {
+                relay.send(currentAccount, dialogId, visualAction, (id, sendError) -> {
                     if (sendError != null) {
                         android.widget.Toast.makeText(getContext(),
                                 "Не удалось доставить визуальный подарок: " + sendError.getMessage(),
