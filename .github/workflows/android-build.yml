@@ -99,26 +99,10 @@ jobs:
           app.write_text(data.replace(unsigned, signed, 1))
           PY
 
-      - name: Apply private-chat gift cards
+      - name: Apply native Telegram gift transport codec
         working-directory: android-source
         run: |
           cp ../morozovgram/patches/MorozGiftRenderer.java TMessagesProj/src/main/java/org/telegram/messenger/\n          cp ../morozovgram/patches/MorozGiftCodec.java TMessagesProj/src/main/java/org/telegram/messenger/
-          python3 - <<'PY'
-          from pathlib import Path
-          target = Path('TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java')
-          source = target.read_text()
-          anchor = '        messageText = FormattedDateSpan.applyFormatedDateEntities(messageText);'
-          marker = '        messageText = MorozGiftRenderer.decorate(this, messageText);'
-          if marker in source:
-              print('Gift-card hook already present')
-          else:
-              if source.count(anchor) != 1:
-                  raise SystemExit('Expected exactly one MessageObject gift-card insertion point')
-              source = source.replace(anchor, anchor + '\n\n        // Morozovgram: render gift commands as local cards in private chats.\n' + marker, 1)
-              target.write_text(source)
-          PY
-          python3 ../morozovgram/patches/test_gift_parser.py
-
       - name: Tune Gradle memory for hosted runner
         working-directory: android-source
         run: |
