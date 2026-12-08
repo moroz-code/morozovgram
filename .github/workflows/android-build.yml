@@ -118,11 +118,14 @@ jobs:
           from pathlib import Path
           target = Path('TMessagesProj/src/main/java/app/nimarkogram/messenger/plugins/PluginsController.java')
           source = target.read_text()
-          anchor = """        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);
-          this.pluginsDir = file;
-          if (!file.exists()) {
-              this.pluginsDir.mkdirs();
-          }"""
+          anchor_lines = [
+            "        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);",
+            "        this.pluginsDir = file;",
+            "        if (!file.exists()) {",
+            "            this.pluginsDir.mkdirs();",
+            "        }",
+          ]
+          anchor = "\n".join(anchor_lines)
           call = "        installBundledVisualGiftsPlugin();"
           if call not in source:
               if source.count(anchor) != 1:
