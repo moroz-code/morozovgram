@@ -360,7 +360,7 @@ def _remember_dialog(did):
 
 
 def _get_pending():
-    if abs(_pending_dialog) > 1000 and (time.time() - _pending_dialog_ts) < 180:
+    if abs(_pending_dialog) > 1000 and (time.time() - _pending_dialog_ts) < 60:
         return _pending_dialog
     return 0
 
@@ -511,8 +511,6 @@ class BuyHook(MethodHook):
                 pending = _get_pending()
                 if pending > 0:
                     dialog_id = pending
-            if dialog_id == 0:
-                dialog_id = self.plugin.resolve_dialog()
             if dialog_id <= 0:
                 return
 
@@ -814,7 +812,7 @@ class VisualGiftsPlugin(BasePlugin):
             my_id = self._my_id(account)
             peer = int(dialog_id) if dialog_id else 0
             if peer == 0:
-                peer = self.resolve_dialog()
+                peer = _get_pending()
             if peer <= 0:
                 _run_ui(lambda: BulletinHelper.show_error("Открой личный чат и попробуй снова"))
                 return
