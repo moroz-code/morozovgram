@@ -1,11 +1,11 @@
 package org.telegram.messenger;
 
 import android.content.Context;
-import android.content.SharedPreferences;
+import android.content.SharedPreferences;\nimport android.os.Handler;\nimport android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.TLRPC;\nimport org.telegram.tgnet.ConnectionsManager;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -31,7 +31,7 @@ public final class MorozGiftRelayClient {
     private static final String KEY_DEVICE = "device_id";
     private static final String KEY_TOKEN = "token";
     private static final String KEY_PEER = "peer_device_id";
-    private static final String KEY_ENDPOINT = "endpoint";
+    private static final String KEY_ENDPOINT = "endpoint";\n    private static final String KEY_LAST_INBOX_ID = "last_inbox_id";\n    private static final Handler POLL_HANDLER = new Handler(Looper.getMainLooper());\n    private static boolean pollingStarted;
     private static final int CONNECT_TIMEOUT = 10000;
     private static final int READ_TIMEOUT = 15000;
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
@@ -212,6 +212,46 @@ public final class MorozGiftRelayClient {
                 .updateInterfaceWithMessages(dialogId, objects, 0));
         MessagesStorage.getInstance(account).putMessages(messages, false, true, false, 0, false, 0, 0);
         return object;
+    }
+
+    /**
+     * Poll while the Android process is alive. Messages are reconstructed with the
+     * standard Telegram service-message action, then acknowledged on the relay.
+     */
+    public static void startPolling(Context context) {
+        synchronized (MorozGiftRelayClient.class) {
+            if (pollingStarted) return;
+            pollingStarted = true;
+        }
+        Context app = context.getApplicationContext();
+        POLL_HANDLER.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String endpoint = getEndpoint(app);
+                    if (!endpoint.isEmpty()) {
+                        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                            if (!UserConfig.getInstance(account).isClientActivated()) continue;
+                            try {
+                                MorozGiftRelayClient client = new MorozGiftRelayClient(app, endpoint);
+                                if (client.isRegistered()) {
+                                    long after = client.preferences.getLong(KEY_LAST_INBOX_ID, 0);
+                                    client.pollAndRestore(account, after, (count, error) -> {
+                                        if (error != null) FileLog.e("MorozGiftRelay: inbox polling failed", error);
+                                    });
+                                }
+                            } catch (Throwable t) {
+                                FileLog.e("MorozGiftRelay: polling setup failed", t);
+                            }
+                        }
+                    }
+                } catch (Throwable t) {
+                    FileLog.e("MorozGiftRelay: polling loop failed", t);
+                } finally {
+                    POLL_HANDLER.postDelayed(this, 5000);
+                }
+            }
+        }, 5000);
     }
 
     private String auth() {
