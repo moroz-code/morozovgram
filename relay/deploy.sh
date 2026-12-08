@@ -23,6 +23,7 @@ fi
 curl -fsSL "$BASE/morozovgram-relay.service" -o /etc/systemd/system/morozovgram-relay.service
 systemctl daemon-reload
 systemctl enable --now morozovgram-relay
+systemctl restart morozovgram-relay
 systemctl --no-pager --full status morozovgram-relay
 echo
 echo "Relay слушает только 127.0.0.1:8787. Не открывай порт 8787 наружу."
