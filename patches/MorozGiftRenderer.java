@@ -77,13 +77,13 @@ public final class MorozGiftRenderer {
     }
 
     public static CharSequence decorate(MessageObject message, CharSequence currentText) {
-        if (message == null || currentText == null || message.messageOwner == null
-                || message.type != MessageObject.TYPE_TEXT) return currentText;
+        if (message == null || currentText == null || message.messageOwner == null) return currentText;
         if (message.getDialogId() <= 0
                 || !(message.messageOwner.peer_id instanceof TLRPC.TL_peerUser)) return currentText;
 
         TLRPC.Message raw = message.messageOwner;
-        if (raw.media != null && !(raw.media instanceof TLRPC.TL_messageMediaEmpty)
+        if (!(raw instanceof TLRPC.TL_message || raw instanceof TLRPC.TL_messageForwarded_old2)
+                || raw.media != null && !(raw.media instanceof TLRPC.TL_messageMediaEmpty)
                 || raw.message == null) return currentText;
         if (currentText instanceof Spanned) {
             GiftCardSpan[] spans = ((Spanned) currentText).getSpans(0, currentText.length(), GiftCardSpan.class);
