@@ -36,6 +36,46 @@ public final class MorozGiftRenderer {
 
     private MorozGiftRenderer() {}
 
+    private static String regularGiftId(String slug) {
+        switch (slug.toLowerCase(Locale.US)) {
+            case "bear":
+            case "teddy":
+            case "teddybear":
+                return "5170233102089322756";
+            case "heart":
+            case "hearts":
+            case "love":
+                return "5170145012310081615";
+            case "rose":
+            case "flower":
+            case "flowers":
+                return "5168103777563050263";
+            case "present":
+            case "gift":
+            case "giftbox":
+                return "5170250947678437525";
+            case "cake":
+                return "5170144170496491616";
+            case "bouquet":
+                return "5170314324215857265";
+            case "rocket":
+                return "5170564780938756245";
+            case "cup":
+            case "trophy":
+                return "5168043875654172773";
+            case "ring":
+            case "diamondring":
+                return "5170690322832818290";
+            case "diamond":
+                return "5170521118301225164";
+            case "champagne":
+            case "bottle":
+                return "6028601630662853006";
+            default:
+                return null;
+        }
+    }
+
     public static CharSequence decorate(MessageObject message, CharSequence currentText) {
         if (message == null || currentText == null || message.messageOwner == null
                 || message.type != MessageObject.TYPE_TEXT) return currentText;
@@ -94,6 +134,7 @@ public final class MorozGiftRenderer {
         private volatile boolean downloadStarted;
         private volatile boolean downloadFinished;
         private volatile RLottieDrawable giftAnimation;
+        private volatile boolean fullCardAnimation = true;
         private final Path clipPath = new Path();
 
         private void loadGiftAnimation() {
@@ -101,14 +142,20 @@ public final class MorozGiftRenderer {
             downloadStarted = true;
             Thread loader = new Thread(() -> {
                 File cacheDir = new File(ApplicationLoader.getFilesDirFixed(), "moroz_gifts");
-                File cacheFile = new File(cacheDir, slug.toLowerCase(Locale.US) + ".tgs");
+                String giftId = regularGiftId(slug);
+                fullCardAnimation = giftId == null;
+                String assetName = giftId == null ? slug.toLowerCase(Locale.US) + ".tgs" : "gift_" + giftId + ".tgs";
+                String assetUrl = giftId == null
+                        ? "https://nft.fragment.com/gift/" + assetName
+                        : "https://denzyve.github.io/cdn-telegram-gifts/assets/tgs/" + assetName;
+                File cacheFile = new File(cacheDir, assetName);
                 HttpURLConnection connection = null;
                 try {
                     if (!cacheDir.exists() && !cacheDir.mkdirs()) {
                         throw new IllegalStateException("Cannot create gift cache");
                     }
                     if (!cacheFile.isFile() || cacheFile.length() == 0) {
-                        URL url = new URL("https://nft.fragment.com/gift/" + slug.toLowerCase(Locale.US) + ".tgs");
+                        URL url = new URL(assetUrl);
                         connection = (HttpURLConnection) url.openConnection();
                         connection.setConnectTimeout(8000);
                         connection.setReadTimeout(12000);
@@ -229,7 +276,7 @@ public final class MorozGiftRenderer {
             canvas.drawRoundRect(rect, radius, radius, border);
 
             RLottieDrawable animation = giftAnimation;
-            if (animation != null) {
+            if (animation != null && fullCardAnimation) {
                 int animationSave = canvas.save();
                 clipPath.reset();
                 clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
@@ -271,7 +318,17 @@ public final class MorozGiftRenderer {
                 float pulse = 1.0f + 0.06f * (float) Math.sin(elapsed / 140.0f);
                 canvas.scale(pulse, pulse, x + width / 2f, cardTop + AndroidUtilities.dp(98));
             }
-            canvas.drawText(emoji, x + (width - iconWidth) / 2f, baseline, icon);
+            if (animation != null) {
+                int stickerSize = AndroidUtilities.dp(112);
+                animation.setBounds(
+                        (int) (x + (width - stickerSize) / 2f),
+                        (int) (cardTop + AndroidUtilities.dp(38)),
+                        (int) (x + (width + stickerSize) / 2f),
+                        (int) (cardTop + AndroidUtilities.dp(38) + stickerSize));
+                animation.draw(canvas);
+            } else {
+                canvas.drawText(emoji, x + (width - iconWidth) / 2f, baseline, icon);
+            }
             canvas.restoreToCount(iconSave);
             text.setTextSize(AndroidUtilities.dp(13)); text.setAlpha(255);
             float titleWidth = text.measureText(title);
