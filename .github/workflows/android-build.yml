@@ -8,6 +8,7 @@ on:
       - ".github/workflows/android-build.yml"
       - "README.md"
       - "patches/**"
+      - "plugins/**"
 
 permissions:
   contents: read
@@ -99,26 +100,64 @@ jobs:
           app.write_text(data.replace(unsigned, signed, 1))
           PY
 
-      - name: Apply private-chat gift cards
+
+      - name: Bundle and auto-enable Visual Gifts plugin
         working-directory: android-source
         run: |
-          cp ../morozovgram/patches/MorozGiftRenderer.java TMessagesProj/src/main/java/org/telegram/messenger/
+          mkdir -p TMessagesProj/src/main/assets
+          cp ../morozovgram/plugins/visual_gifts.py TMessagesProj/src/main/assets/visual_gifts.py
           python3 - <<'PY'
           from pathlib import Path
-          target = Path('TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java')
+          target = Path('TMessagesProj/src/main/java/app/nimarkogram/messenger/plugins/PluginsController.java')
           source = target.read_text()
-          anchor = '        messageText = FormattedDateSpan.applyFormatedDateEntities(messageText);'
-          marker = '        messageText = MorozGiftRenderer.decorate(this, messageText);'
-          if marker in source:
-              print('Gift-card hook already present')
-          else:
+          anchor = """        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);
+          this.pluginsDir = file;
+          if (!file.exists()) {
+              this.pluginsDir.mkdirs();
+          }"""
+          call = "        installBundledVisualGiftsPlugin();"
+          if call not in source:
               if source.count(anchor) != 1:
-                  raise SystemExit('Expected exactly one MessageObject gift-card insertion point')
-              source = source.replace(anchor, anchor + '\n\n        // Morozovgram: render gift commands as local cards in private chats.\n' + marker, 1)
-              target.write_text(source)
-          PY
-          python3 ../morozovgram/patches/test_gift_parser.py
+                  raise SystemExit('Cannot uniquely locate plugin directory initialization')
+              source = source.replace(anchor, anchor + "\\n" + call, 1)
+          method_marker = "    public File getPluginsDir() {"
+          if "private void installBundledVisualGiftsPlugin()" not in source:
+              if source.count(method_marker) != 1:
+                  raise SystemExit('Cannot uniquely locate PluginsController helper insertion point')
+              helper = r'''
+              private void installBundledVisualGiftsPlugin() {
+                  try {
+                      if (this.pluginsDir == null) return;
+                      File bundledPlugin = new File(this.pluginsDir, "visual_gifts.py");
+                      if (!bundledPlugin.isFile()) {
+                          try (java.io.InputStream input =
+                                       ApplicationLoader.applicationContext.getAssets().open("visual_gifts.py");
+                               java.io.FileOutputStream output =
+                                       new java.io.FileOutputStream(bundledPlugin)) {
+                              byte[] buffer = new byte[8192];
+                              int count;
+                              while ((count = input.read(buffer)) != -1) {
+                                  output.write(buffer, 0, count);
+                              }
+                              output.flush();
+                          }
+                      }
+                      String key = PREF_PLUGIN_ENABLED_KEY_PREFIX + "visual_gifts";
+                      if (!this.preferences.contains(key)) {
+                          if (!this.preferences.edit().putBoolean(key, true).commit()) {
+                              throw new IllegalStateException("Could not enable bundled Visual Gifts plugin");
+                          }
+                      }
+                      FileLog.d("Morozovgram: bundled Visual Gifts plugin is ready");
+                  } catch (Exception error) {
+                      FileLog.e("Morozovgram: failed to install bundled Visual Gifts plugin", error);
+                  }
+              }
 
+          '''
+              source = source.replace(method_marker, helper + method_marker, 1)
+          target.write_text(source)
+          PY
       - name: Tune Gradle memory for hosted runner
         working-directory: android-source
         run: |
