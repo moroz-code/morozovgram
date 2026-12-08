@@ -9,6 +9,10 @@ on:
       - "README.md"
       - "patches/**"
 
+concurrency:
+  group: morozovgram-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
