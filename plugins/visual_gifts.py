@@ -6,7 +6,8 @@ __version__ = "1.0.3"
 __author__ = "@tginviolable"
 __icon__ = "SvoZov77/14"
 __app_version__ = ">=11.12.0"
-__sdk_version__ = ">=1.4.0"
+__host__ = "NimarkoGram"
+__sdk_version__ = ">=1.0"
 
 import time
 from java import dynamic_proxy, jclass
@@ -350,9 +351,12 @@ def _extract_dialog_id(obj):
 def _remember_dialog(did):
     global _pending_dialog, _pending_dialog_ts
     did = int(did or 0)
-    if abs(did) > 1000:
+    if did > 1000:
         _pending_dialog = did
         _pending_dialog_ts = time.time()
+    else:
+        _pending_dialog = 0
+        _pending_dialog_ts = 0.0
 
 
 def _get_pending():
@@ -451,17 +455,16 @@ class FillHook(MethodHook):
         try:
             this = param.thisObject
             d = _extract_dialog_id(this)
-            if abs(d) > 1000:
-                _remember_dialog(d)
-            else:
+            if d <= 0:
                 try:
                     frag = get_last_fragment()
                     d2 = _extract_dialog_id(frag)
-                    if abs(d2) > 1000:
-                        _remember_dialog(d2)
+                    if d2 != 0:
+                        d = d2
                 except Exception:
                     pass
-            self.plugin.on_fill_items(param)
+            _remember_dialog(d if d > 0 else 0)
+            self.plugin.on_fill_items(param, d)
         except Exception:
             pass
 
@@ -502,13 +505,16 @@ class BuyHook(MethodHook):
                 if abs(d2) > 1000:
                     dialog_id = d2
 
-            pending = _get_pending()
-            if abs(pending) > 1000:
-                if abs(dialog_id) <= 1000 or dialog_id != pending:
+            if dialog_id < 0:
+                return
+            if dialog_id == 0:
+                pending = _get_pending()
+                if pending > 0:
                     dialog_id = pending
-
-            if abs(dialog_id) <= 1000:
+            if dialog_id == 0:
                 dialog_id = self.plugin.resolve_dialog()
+            if dialog_id <= 0:
+                return
 
             message = _extract_message(this)
 
@@ -626,7 +632,9 @@ class VisualGiftsPlugin(BasePlugin):
         except Exception:
             pass
 
-    def on_fill_items(self, param):
+    def on_fill_items(self, param, dialog_id=0):
+        if int(dialog_id or 0) <= 0:
+            return
         args = param.args
         if not args:
             return
@@ -805,10 +813,10 @@ class VisualGiftsPlugin(BasePlugin):
             account = int(UserConfig.selectedAccount)
             my_id = self._my_id(account)
             peer = int(dialog_id) if dialog_id else 0
-            if abs(peer) < 1000:
+            if peer == 0:
                 peer = self.resolve_dialog()
-            if abs(peer) < 1000:
-                _run_ui(lambda: BulletinHelper.show_error("Открой чат и попробуй снова"))
+            if peer <= 0:
+                _run_ui(lambda: BulletinHelper.show_error("Открой личный чат и попробуй снова"))
                 return
             self._save_dialog(peer)
             ok = self._post(account, gift, peer, my_id, as_me, anonymous, unique, message)
@@ -822,6 +830,8 @@ class VisualGiftsPlugin(BasePlugin):
             _run_ui(_unlock, 600)
 
     def _post(self, account, gift, dialog_id, my_id, as_me, anonymous, unique, message):
+        if int(dialog_id or 0) <= 0:
+            return False
         try:
             ActionCls = None
             if unique:
