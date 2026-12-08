@@ -18,5 +18,7 @@ jobs:
           python-version: "3.12"
       - name: Syntax check
         run: python -m py_compile relay/server.py relay/test_relay.py
+      - name: Shell syntax check
+        run: bash -n relay/deploy.sh relay/quick-tunnel-setup.sh
       - name: Relay API integration test
         run: python relay/test_relay.py
