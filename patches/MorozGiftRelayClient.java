@@ -249,8 +249,8 @@ public final class MorozGiftRelayClient {
                 try {
                     String endpoint = getEndpoint(app);
                     if (!endpoint.isEmpty()) {
-                        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
-                            if (!UserConfig.getInstance(account).isClientActivated()) continue;
+                        int account = UserConfig.selectedAccount;
+                        if (UserConfig.getInstance(account).isClientActivated()) {
                             try {
                                 MorozGiftRelayClient client = new MorozGiftRelayClient(app, endpoint);
                                 if (client.isRegistered()) {
