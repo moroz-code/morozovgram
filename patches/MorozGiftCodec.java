@@ -56,7 +56,7 @@ public final class MorozGiftCodec {
                     && !(action instanceof TLRPC.TL_messageActionStarGiftUnique)) {
                 throw new IllegalArgumentException("Payload is not a Telegram StarGift action");
             }
-            if (buffer.hasRemaining()) {
+            if (buffer.remaining() != 0) {
                 throw new IllegalArgumentException("Trailing data in gift action payload");
             }
             return action;
@@ -115,7 +115,7 @@ public final class MorozGiftCodec {
             buffer.position(0);
             int constructor = buffer.readInt32(true);
             TL_stars.StarGift gift = TL_stars.StarGift.TLdeserialize(buffer, constructor, true);
-            if (gift == null || buffer.hasRemaining()) {
+            if (gift == null || buffer.remaining() != 0) {
                 throw new IllegalArgumentException("Invalid or trailing StarGift data");
             }
             return gift;
