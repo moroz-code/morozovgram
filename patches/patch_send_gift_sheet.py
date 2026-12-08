@@ -49,28 +49,43 @@ if source.count(padding_anchor) != 1:
     raise SystemExit("SendGiftSheet list padding anchor changed")
 source = source.replace(padding_anchor, padding_replacement, 1)
 
+sending_field_anchor = "    private int shakeDp = -2;\n"
+if source.count(sending_field_anchor) != 1:
+    raise SystemExit("SendGiftSheet visual-send state field anchor changed")
+source = source.replace(sending_field_anchor,
+                        sending_field_anchor + "    private boolean visualGiftSending;\n", 1)
+
 method_anchor = """    private void buyStarGift() {
 """
 if source.count(method_anchor) != 1:
     raise SystemExit("buyStarGift insertion anchor changed")
 
 methods = r'''    private void sendVisualGift() {
-        if (starGift == null || dialogId <= 0) return;
+        if (starGift == null || dialogId <= 0 || visualGiftSending) return;
+        visualGiftSending = true;
         final MorozGiftRelayClient relay;
         try {
             relay = new MorozGiftRelayClient(getContext(), null);
         } catch (Throwable t) {
+            visualGiftSending = false;
+            configureVisualGiftRelay();
+            return;
+        }
+        if (!relay.isRegistered()) {
+            visualGiftSending = false;
             configureVisualGiftRelay();
             return;
         }
         relay.refreshPairedPeer((peer, peerError) -> {
             if (peerError != null) {
+                visualGiftSending = false;
                 android.widget.Toast.makeText(getContext(),
                         "Связь с сервером подарков недоступна: " + peerError.getMessage(),
                         android.widget.Toast.LENGTH_LONG).show();
                 return;
             }
             if (TextUtils.isEmpty(peer)) {
+                visualGiftSending = false;
                 configureVisualGiftRelay();
                 return;
             }
@@ -80,6 +95,7 @@ methods = r'''    private void sendVisualGift() {
                         MorozGiftCodec.encodeAction(action));
                 relay.send(currentAccount, dialogId, visualAction, (id, sendError) -> {
                     if (sendError != null) {
+                        visualGiftSending = false;
                         android.widget.Toast.makeText(getContext(),
                                 "Не удалось доставить визуальный подарок: " + sendError.getMessage(),
                                 android.widget.Toast.LENGTH_LONG).show();
