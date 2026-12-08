@@ -80,7 +80,7 @@ public final class MorozGiftRelayClient {
 
     public void register(Callback<String> callback) {
         execute(() -> {
-            JSONObject result = request("POST", "/v1/register", null, null);
+            JSONObject result = request("POST", "/v1/register", new JSONObject(), null);
             String device = result.getString("device_id");
             String token = result.getString("token");
             String code = result.getString("pair_code");
