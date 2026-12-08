@@ -125,7 +125,6 @@ public final class MorozGiftRelayClient {
         TLRPC.TL_messageService message = new TLRPC.TL_messageService();
         int localId = UserConfig.getInstance(account).getNewMessageId();
         message.id = localId;
-        message.local_id = localId;
         message.dialog_id = dialogId;
         message.from_id = MessagesController.getInstance(account).getPeer(senderUserId);
         message.peer_id = MessagesController.getInstance(account).getPeer(UserConfig.getInstance(account).getClientUserId());
