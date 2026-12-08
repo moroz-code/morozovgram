@@ -1,11 +1,14 @@
 package org.telegram.messenger;
 
 import android.content.Context;
-import android.content.SharedPreferences;\nimport android.os.Handler;\nimport android.os.Looper;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.telegram.tgnet.TLRPC;\nimport org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.ConnectionsManager;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -31,7 +34,10 @@ public final class MorozGiftRelayClient {
     private static final String KEY_DEVICE = "device_id";
     private static final String KEY_TOKEN = "token";
     private static final String KEY_PEER = "peer_device_id";
-    private static final String KEY_ENDPOINT = "endpoint";\n    private static final String KEY_LAST_INBOX_ID = "last_inbox_id";\n    private static final Handler POLL_HANDLER = new Handler(Looper.getMainLooper());\n    private static boolean pollingStarted;
+    private static final String KEY_ENDPOINT = "endpoint";
+    private static final String KEY_LAST_INBOX_ID = "last_inbox_id";
+    private static final Handler POLL_HANDLER = new Handler(Looper.getMainLooper());
+    private static boolean pollingStarted;
     private static final int CONNECT_TIMEOUT = 10000;
     private static final int READ_TIMEOUT = 15000;
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
@@ -114,7 +120,8 @@ public final class MorozGiftRelayClient {
             if (peer.isEmpty()) throw new IllegalStateException("No paired device");
             JSONObject payload = new JSONObject();
             payload.put("type", "telegram_star_gift_action");
-            payload.put("version", 1);\n            payload.put("sender_user_id", UserConfig.getInstance(account).getClientUserId());
+            payload.put("version", 1);
+            payload.put("sender_user_id", UserConfig.getInstance(account).getClientUserId());
             payload.put("action_tl", MorozGiftCodec.encodeAction(giftAction));
             JSONObject body = new JSONObject();
             body.put("recipient_device_id", peer);
@@ -136,6 +143,14 @@ public final class MorozGiftRelayClient {
             }
             try {
                 JSONArray ids = restoreInboxItems(account, items);
+                long maxId = preferences.getLong(KEY_LAST_INBOX_ID, afterId);
+                for (int i = 0; items != null && i < items.length(); i++) {
+                    JSONObject item = items.optJSONObject(i);
+                    if (item != null) maxId = Math.max(maxId, item.optLong("id", 0));
+                }
+                if (maxId > preferences.getLong(KEY_LAST_INBOX_ID, 0)) {
+                    preferences.edit().putLong(KEY_LAST_INBOX_ID, maxId).apply();
+                }
                 if (ids.length() == 0) {
                     if (callback != null) callback.onResult(0, null);
                     return;
@@ -195,6 +210,7 @@ public final class MorozGiftRelayClient {
         TLRPC.TL_messageService message = new TLRPC.TL_messageService();
         int localId = UserConfig.getInstance(account).getNewMessageId();
         message.id = localId;
+        message.local_id = localId;
         message.dialog_id = dialogId;
         message.from_id = MessagesController.getInstance(account).getPeer(senderUserId);
         message.peer_id = MessagesController.getInstance(account).getPeer(UserConfig.getInstance(account).getClientUserId());
