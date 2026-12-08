@@ -1,12 +1,14 @@
-name: Relay API checks
+name: Plugin source checks
 on:
   push:
     paths:
-      - "relay/**"
+      - "plugins/**"
+      - "patches/test_gift_parser.py"
       - ".github/workflows/relay-check.yml"
   pull_request:
     paths:
-      - "relay/**"
+      - "plugins/**"
+      - "patches/test_gift_parser.py"
       - ".github/workflows/relay-check.yml"
 jobs:
   test:
@@ -16,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Syntax check
-        run: python -m py_compile relay/server.py relay/test_relay.py
-      - name: Relay API integration test
-        run: python relay/test_relay.py
+      - name: Syntax check bundled plugin and parser tests
+        run: python -m py_compile plugins/visual_gifts.py patches/test_gift_parser.py
+      - name: Gift parser regression tests
+        run: python patches/test_gift_parser.py
