@@ -109,65 +109,67 @@ jobs:
           PY
 
 
-      - name: Bundle and auto-enable Visual Gifts plugin
+      - name: Install synchronized Morozovgram gift commands
         working-directory: android-source
         run: |
-          mkdir -p TMessagesProj/src/main/assets
-          cp ../morozovgram/plugins/visual_gifts.py TMessagesProj/src/main/assets/visual_gifts.py
+          cp ../morozovgram/patches/MorozGiftRenderer.java TMessagesProj/src/main/java/org/telegram/messenger/MorozGiftRenderer.java
           python3 - <<'PY'
           from pathlib import Path
-          target = Path('TMessagesProj/src/main/java/app/nimarkogram/messenger/plugins/PluginsController.java')
-          source = target.read_text()
-          anchor_lines = [
-            "        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);",
-            "        this.pluginsDir = file;",
-            "        if (!file.exists()) {",
-            "            this.pluginsDir.mkdirs();",
-            "        }",
-          ]
-          anchor = "\n".join(anchor_lines)
-          call = "        installBundledVisualGiftsPlugin();"
-          if call not in source:
-              if source.count(anchor) != 1:
-                  raise SystemExit('Cannot uniquely locate plugin directory initialization')
-              source = source.replace(anchor, anchor + "\n" + call, 1)
-          method_marker = "    public File getPluginsDir() {"
-          if "private void installBundledVisualGiftsPlugin()" not in source:
-              if source.count(method_marker) != 1:
-                  raise SystemExit('Cannot uniquely locate PluginsController helper insertion point')
-              helper = r'''
-              private void installBundledVisualGiftsPlugin() {
-                  try {
-                      if (this.pluginsDir == null) return;
-                      File bundledPlugin = new File(this.pluginsDir, "visual_gifts.py");
-                      if (!bundledPlugin.isFile()) {
-                          try (java.io.InputStream input =
-                                       ApplicationLoader.applicationContext.getAssets().open("visual_gifts.py");
-                               java.io.FileOutputStream output =
-                                       new java.io.FileOutputStream(bundledPlugin)) {
-                              byte[] buffer = new byte[8192];
-                              int count;
-                              while ((count = input.read(buffer)) != -1) {
-                                  output.write(buffer, 0, count);
-                              }
-                              output.flush();
-                          }
-                      }
-                      String key = PREF_PLUGIN_ENABLED_KEY_PREFIX + "visual_gifts";
-                      if (!this.preferences.contains(key)) {
-                          if (!this.preferences.edit().putBoolean(key, true).commit()) {
-                              throw new IllegalStateException("Could not enable bundled Visual Gifts plugin");
-                          }
-                      }
-                      FileLog.d("Morozovgram: bundled Visual Gifts plugin is ready");
-                  } catch (Exception error) {
-                      FileLog.e("Morozovgram: failed to install bundled Visual Gifts plugin", error);
-                  }
-              }
 
-          '''
-              source = source.replace(method_marker, helper + method_marker, 1)
-          target.write_text(source)
+          message_object = Path('TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java')
+          source = message_object.read_text()
+          anchor = """        if (messageText == null) {
+              messageText = "";
+          }
+
+          isEmbedVideoCached = null;"""
+          replacement = """        if (messageText == null) {
+              messageText = "";
+          }
+          messageText = MorozGiftRenderer.decorate(this, messageText);
+
+          isEmbedVideoCached = null;"""
+          if source.count(anchor) != 1:
+              raise SystemExit('Could not uniquely locate MessageObject message-text finalization')
+          message_object.write_text(source.replace(anchor, replacement, 1))
+
+          chat_cell = Path('TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java')
+          cell_source = chat_cell.read_text()
+          cell_anchor = """    protected void onDraw(Canvas canvas) {
+              drawInternal(canvas);
+          }"""
+          cell_replacement = """    protected void onDraw(Canvas canvas) {
+              drawInternal(canvas);
+              if (currentMessageObject != null
+                      && org.telegram.messenger.MorozGiftRenderer.needsAnimation(currentMessageObject.messageText)) {
+                  postInvalidateOnAnimation();
+              }
+          }"""
+          if cell_source.count(cell_anchor) != 1:
+              raise SystemExit('Could not uniquely locate ChatMessageCell animation draw hook')
+          chat_cell.write_text(cell_source.replace(cell_anchor, cell_replacement, 1))
+
+          plugins = Path('TMessagesProj/src/main/java/app/nimarkogram/messenger/plugins/PluginsController.java')
+          plugin_source = plugins.read_text()
+          plugin_anchor = """        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);
+          this.pluginsDir = file;
+          if (!file.exists()) {
+              this.pluginsDir.mkdirs();
+          }"""
+          plugin_replacement = """        File file = new File(ApplicationLoader.getFilesDirFixed(), PluginsConstants.PLUGINS);
+          this.pluginsDir = file;
+          if (!file.exists()) {
+              this.pluginsDir.mkdirs();
+          }
+          String legacyGiftPluginKey = PREF_PLUGIN_ENABLED_KEY_PREFIX + "visual_gifts";
+          this.preferences.edit().putBoolean(legacyGiftPluginKey, false).commit();
+          File legacyGiftPlugin = new File(this.pluginsDir, "visual_gifts.py");
+          if (legacyGiftPlugin.exists() && !legacyGiftPlugin.delete()) {
+              FileLog.w("Morozovgram: could not remove obsolete local-only Visual Gifts plugin");
+          }"""
+          if plugin_source.count(plugin_anchor) != 1:
+              raise SystemExit('Could not uniquely locate legacy Visual Gifts plugin cleanup point')
+          plugins.write_text(plugin_source.replace(plugin_anchor, plugin_replacement, 1))
           PY
       - name: Tune Gradle memory for hosted runner
         working-directory: android-source
