@@ -31,6 +31,7 @@ public final class MorozGiftRelayClient {
     private static final String KEY_DEVICE = "device_id";
     private static final String KEY_TOKEN = "token";
     private static final String KEY_PEER = "peer_device_id";
+    private static final String KEY_ENDPOINT = "endpoint";
     private static final int CONNECT_TIMEOUT = 10000;
     private static final int READ_TIMEOUT = 15000;
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
@@ -38,9 +39,20 @@ public final class MorozGiftRelayClient {
     private final SharedPreferences preferences;
     private final String baseUrl;
 
+    public static void saveEndpoint(Context context, String endpoint) {
+        context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_ENDPOINT, endpoint == null ? "" : endpoint.trim()).apply();
+    }
+
+    public static String getEndpoint(Context context) {
+        return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_ENDPOINT, "");
+    }
+
     public MorozGiftRelayClient(Context context, String relayBaseUrl) {
         preferences = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        String normalized = relayBaseUrl == null ? "" : relayBaseUrl.trim();
+        String normalized = relayBaseUrl == null || relayBaseUrl.trim().isEmpty()
+                ? getEndpoint(context) : relayBaseUrl.trim();
         while (normalized.endsWith("/")) normalized = normalized.substring(0, normalized.length() - 1);
         if (!normalized.startsWith("https://")) {
             throw new IllegalArgumentException("Relay URL must use HTTPS");
@@ -80,6 +92,19 @@ public final class MorozGiftRelayClient {
             String peer = result.getString("paired_device_id");
             preferences.edit().putString(KEY_PEER, peer).apply();
             return true;
+        }, callback);
+    }
+
+    public void refreshPairedPeer(Callback<String> callback) {
+        execute(() -> {
+            JSONArray peers = request("GET", "/v1/peers", null, auth()).getJSONArray("peers");
+            if (peers.length() == 0) {
+                preferences.edit().remove(KEY_PEER).apply();
+                return "";
+            }
+            String peer = peers.getString(0);
+            preferences.edit().putString(KEY_PEER, peer).apply();
+            return peer;
         }, callback);
     }
 
