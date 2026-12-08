@@ -1,0 +1,74 @@
+package org.telegram.messenger;
+
+import android.util.Base64;
+
+import org.telegram.tgnet.NativeByteBuffer;
+import org.telegram.tgnet.tl.TL_stars;
+
+/**
+ * Lossless transport codec for Telegram's own StarGift TL objects.
+ * This deliberately serializes the complete Telegram object (including attributes,
+ * sticker documents and collectible metadata), rather than inventing a visual slug.
+ */
+public final class MorozGiftCodec {
+    private MorozGiftCodec() {}
+
+    public static String encode(TL_stars.StarGift gift) {
+        if (gift == null) {
+            throw new IllegalArgumentException("gift == null");
+        }
+        NativeByteBuffer buffer = null;
+        try {
+            buffer = new NativeByteBuffer(gift.getObjectSize());
+            gift.serializeToStream(buffer);
+            int length = buffer.position();
+            byte[] bytes = new byte[length];
+            buffer.position(0);
+            buffer.readBytes(bytes, true);
+            return Base64.encodeToString(bytes, Base64.NO_WRAP);
+        } catch (Exception e) {
+            throw new IllegalStateException("Unable to serialize Telegram StarGift", e);
+        } finally {
+            if (buffer != null) {
+                buffer.reuse();
+            }
+        }
+    }
+
+    public static TL_stars.StarGift decode(String encoded) {
+        if (encoded == null || encoded.isEmpty()) {
+            throw new IllegalArgumentException("encoded gift is empty");
+        }
+        byte[] bytes;
+        try {
+            bytes = Base64.decode(encoded, Base64.NO_WRAP);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid gift payload encoding", e);
+        }
+        if (bytes.length < 4 || bytes.length > 700 * 1024) {
+            throw new IllegalArgumentException("Invalid gift payload size");
+        }
+
+        NativeByteBuffer buffer = null;
+        try {
+            buffer = new NativeByteBuffer(bytes.length);
+            buffer.writeBytes(bytes);
+            buffer.position(0);
+            int constructor = buffer.readInt32(true);
+            TL_stars.StarGift gift = TL_stars.StarGift.TLdeserialize(buffer, constructor, true);
+            if (gift == null || buffer.hasRemaining()) {
+                throw new IllegalArgumentException("Invalid or trailing StarGift data");
+            }
+            return gift;
+        } catch (Exception e) {
+            if (e instanceof IllegalArgumentException) {
+                throw (IllegalArgumentException) e;
+            }
+            throw new IllegalArgumentException("Unable to deserialize Telegram StarGift", e);
+        } finally {
+            if (buffer != null) {
+                buffer.reuse();
+            }
+        }
+    }
+}
