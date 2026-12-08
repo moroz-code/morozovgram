@@ -215,6 +215,9 @@ public final class MorozGiftRelayClient {
         message.from_id = MessagesController.getInstance(account).getPeer(senderUserId);
         message.peer_id = MessagesController.getInstance(account).getPeer(UserConfig.getInstance(account).getClientUserId());
         message.action = action;
+        if (action instanceof TLRPC.TL_messageActionStarGift) {
+            ((TLRPC.TL_messageActionStarGift) action).forceIn = true;
+        }
         message.date = date > 0 ? date : ConnectionsManager.getInstance(account).getCurrentTime();
         message.unread = true;
         message.out = false;
