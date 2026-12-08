@@ -8,6 +8,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -55,9 +56,19 @@ public final class MorozGiftRenderer {
         return result;
     }
 
+    public static boolean needsAnimation(CharSequence value) {
+        if (!(value instanceof Spanned)) return false;
+        GiftCardSpan[] spans = ((Spanned) value).getSpans(0, value.length(), GiftCardSpan.class);
+        if (spans == null) return false;
+        for (GiftCardSpan span : spans) {
+            if (span != null && span.animationStartedAt != 0L && SystemClock.uptimeMillis() - span.animationStartedAt < 2600L) return true;
+        }
+        return false;
+    }
+
     private static final class GiftCardSpan extends ReplacementSpan {
         private static final int WIDTH_DP = 224;
-        private static final int HEIGHT_DP = 158;
+        private static final int HEIGHT_DP = 182;
         private final String slug;
         private final String title;
         private final String emoji;
@@ -68,6 +79,7 @@ public final class MorozGiftRenderer {
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         private final Paint icon = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         private final RectF rect = new RectF();
+        private long animationStartedAt;
 
         GiftCardSpan(String slug) {
             this.slug = slug;
@@ -143,7 +155,15 @@ public final class MorozGiftRenderer {
             float iconWidth = icon.measureText(emoji);
             Paint.FontMetrics metrics = icon.getFontMetrics();
             float baseline = cardTop + AndroidUtilities.dp(98) - (metrics.ascent + metrics.descent) / 2f;
+            if (animationStartedAt == 0L) animationStartedAt = SystemClock.uptimeMillis();
+            float elapsed = SystemClock.uptimeMillis() - animationStartedAt;
+            int iconSave = canvas.save();
+            if (elapsed < 2600L) {
+                float pulse = 1.0f + 0.06f * (float) Math.sin(elapsed / 140.0f);
+                canvas.scale(pulse, pulse, x + width / 2f, cardTop + AndroidUtilities.dp(98));
+            }
             canvas.drawText(emoji, x + (width - iconWidth) / 2f, baseline, icon);
+            canvas.restoreToCount(iconSave);
             text.setTextSize(AndroidUtilities.dp(13)); text.setAlpha(255);
             float titleWidth = text.measureText(title);
             canvas.drawText(title, x + (width - titleWidth) / 2f, cardTop + AndroidUtilities.dp(132), text);
