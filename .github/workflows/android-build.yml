@@ -102,7 +102,8 @@ jobs:
       - name: Apply native Telegram gift transport codec
         working-directory: android-source
         run: |
-          cp ../morozovgram/patches/MorozGiftRenderer.java TMessagesProj/src/main/java/org/telegram/messenger/\n          cp ../morozovgram/patches/MorozGiftCodec.java TMessagesProj/src/main/java/org/telegram/messenger/
+          cp ../morozovgram/patches/MorozGiftCodec.java TMessagesProj/src/main/java/org/telegram/messenger/
+
       - name: Tune Gradle memory for hosted runner
         working-directory: android-source
         run: |
